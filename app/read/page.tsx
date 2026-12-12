@@ -31,7 +31,7 @@ import {
   toPlayableUnits,
   totalPagesFor,
 } from '@/lib/content/bookModel';
-import { copyTextForPages } from '@/lib/content/copyText';
+import { copyTextForPages, copyTextWithRephraseForPages } from '@/lib/content/copyText';
 import { useAudioBook } from '@/app/hooks/useAudioBook';
 import { useNarration } from '@/app/hooks/useNarration';
 import { useReadAloud } from '@/app/hooks/useReadAloud';
@@ -553,8 +553,10 @@ function ReaderContent({
     }
   }, [unitMainTexts, currentPage]);
 
-  const handleCopyPageRange = useCallback(async (fromPage: number, toPage: number) => {
-    const textToCopy = copyTextForPages(unitMainTexts, fromPage, toPage);
+  const handleCopyPageRange = useCallback(async (fromPage: number, toPage: number, includeRephrase: boolean) => {
+    const textToCopy = includeRephrase
+      ? copyTextWithRephraseForPages(readerItems, fromPage, toPage)
+      : copyTextForPages(unitMainTexts, fromPage, toPage);
 
     try {
       await navigator.clipboard.writeText(textToCopy);
@@ -567,7 +569,7 @@ function ReaderContent({
       console.error('Failed to copy:', error);
       setActionError(COPY_ERROR_MESSAGE);
     }
-  }, [unitMainTexts]);
+  }, [readerItems, unitMainTexts]);
 
   // Without a book the reader is on its way back to the library.
   if (isLoading || !book) {
@@ -823,6 +825,7 @@ function ReaderContent({
         onClose={() => setActivePanel(active => closePanel(active, 'copyRange'))}
         onCopy={handleCopyPageRange}
         currentPage={currentPage}
+        hasRephrase={contentType === 'rephrase'}
         totalPages={totalPages}
         copyFeedback={copyRangeFeedback}
       />

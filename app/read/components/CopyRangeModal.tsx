@@ -6,8 +6,9 @@ import { COLORS, THEME } from '@/lib/constants';
 interface CopyRangeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCopy: (fromPage: number, toPage: number) => void;
+  onCopy: (fromPage: number, toPage: number, includeRephrase: boolean) => void;
   currentPage: number;
+  hasRephrase: boolean;
   totalPages: number;
   copyFeedback: boolean;
 }
@@ -17,11 +18,13 @@ export default function CopyRangeModal({
   onClose,
   onCopy,
   currentPage,
+  hasRephrase,
   totalPages,
   copyFeedback,
 }: CopyRangeModalProps) {
   const [fromPage, setFromPage] = useState(currentPage);
   const [toPage, setToPage] = useState(currentPage);
+  const [includeRephrase, setIncludeRephrase] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -115,6 +118,22 @@ export default function CopyRangeModal({
           {isValid ? `${toPage - fromPage + 1}ページ` : 'ページの範囲が正しくありません'}
         </p>
 
+        {hasRephrase && (
+          <label
+            className="flex items-center gap-2 mb-4 text-[13px] cursor-pointer"
+            style={{ color: THEME.INK }}
+          >
+            <input
+              type="checkbox"
+              checked={includeRephrase}
+              onChange={(e) => setIncludeRephrase(e.target.checked)}
+              className="w-4 h-4"
+              style={{ accentColor: THEME.PRIMARY }}
+            />
+            やさしい言い換えも含める
+          </label>
+        )}
+
         <div className="flex gap-2">
           <button
             onClick={onClose}
@@ -128,7 +147,7 @@ export default function CopyRangeModal({
             キャンセル
           </button>
           <button
-            onClick={() => isValid && onCopy(fromPage, toPage)}
+            onClick={() => isValid && onCopy(fromPage, toPage, hasRephrase && includeRephrase)}
             disabled={!isValid}
             className="flex-1 min-h-11 px-3 text-sm font-bold whitespace-nowrap disabled:opacity-30 interactive-btn"
             style={{
