@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copyTextForPages } from './copyText';
+import { copyTextForPages, copyTextWithRephraseForPages } from './copyText';
 
 const pageOf = (label: string) => Array.from({ length: 50 }, (_, unit_i) => `${label}${unit_i}。`);
 
@@ -52,5 +52,26 @@ describe('copyTextForPages', () => {
 
   it('keeps brackets that are not illustration markers', () => {
     expect(copyTextForPages(['[注]を見る。'], 1, 1)).toBe('[注]を見る。');
+  });
+});
+
+describe('copyTextWithRephraseForPages', () => {
+  it('puts each rewrite after its sentence as a quoted line', () => {
+    const items = [
+      { head: '一。', subItems: ['いち。'] },
+      { head: '二。', subItems: ['に。', 'ふた。'] },
+    ];
+
+    expect(copyTextWithRephraseForPages(items, 1, 1)).toBe('一。\n> いち。\n二。\n> に。\n> ふた。');
+  });
+
+  it('copies a unit without rewrites as its text alone', () => {
+    expect(copyTextWithRephraseForPages([{ text: '一。' }, { head: '二。', subItems: [] }], 1, 1)).toBe('一。\n二。');
+  });
+
+  it('drops furigana and illustration markers from the rewrites', () => {
+    const items = [{ head: '[IMAGE:a.png]', subItems: ['<ruby>本<rt>ほん</rt></ruby>を読む。'] }];
+
+    expect(copyTextWithRephraseForPages(items, 1, 1)).toBe('> 本を読む。');
   });
 });
