@@ -69,6 +69,12 @@ describe('copyTextWithRephraseForPages', () => {
     expect(copyTextWithRephraseForPages([{ text: '一。' }, { head: '二。', subItems: [] }], 1, 1)).toBe('一。\n二。');
   });
 
+  it('leaves out the rewrite the reader hides', () => {
+    const items = [{ head: '一。', subItems: ['a', 'b', 'c', 'd', 'e', 'f'] }];
+
+    expect(copyTextWithRephraseForPages(items, 1, 1)).toBe('一。\n> a\n> b\n> c\n> d\n> f');
+  });
+
   it('drops furigana and illustration markers from the rewrites', () => {
     const items = [{ head: '[IMAGE:a.png]', subItems: ['<ruby>本<rt>ほん</rt></ruby>を読む。'] }];
 

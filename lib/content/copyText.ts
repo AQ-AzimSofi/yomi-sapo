@@ -1,5 +1,5 @@
 import { stripFurigana } from '@/lib/utils/furiganaParser';
-import { itemMainText, pageStartIndex, type ReaderItem } from './bookModel';
+import { HIDDEN_SUB_ITEM_INDEX, itemMainText, pageStartIndex, type ReaderItem } from './bookModel';
 
 const IMAGE_MARKER = /\[IMAGE:[^\]]+\]/g;
 const REPHRASE_COPY_PREFIX = '> ';
@@ -23,12 +23,15 @@ export function copyTextForPages(mainTexts: readonly string[], firstPage: number
   return pageSlice(mainTexts, firstPage, lastPage).flatMap(toCopyLines).join('\n');
 }
 
-/** As copyTextForPages, with each unit's rewrites after it as "> " lines. */
+/** As copyTextForPages, with each unit's rewrites the reader shows after it as "> " lines. */
 export function copyTextWithRephraseForPages(items: readonly ReaderItem[], firstPage: number, lastPage: number): string {
   return pageSlice(items, firstPage, lastPage)
     .flatMap((item) => [
       ...toCopyLines(itemMainText(item)),
-      ...('head' in item ? item.subItems : []).flatMap(toCopyLines).map((line) => REPHRASE_COPY_PREFIX + line),
+      ...('head' in item ? item.subItems : [])
+        .filter((_, sub_i) => sub_i !== HIDDEN_SUB_ITEM_INDEX)
+        .flatMap(toCopyLines)
+        .map((line) => REPHRASE_COPY_PREFIX + line),
     ])
     .join('\n');
 }
