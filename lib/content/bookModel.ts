@@ -49,6 +49,9 @@ export function parseReaderItems(content: string): ReaderItem[] {
     .map((paragraph) => ({ text: paragraph }));
 }
 
+// The simpler versions show every line but the fifth, as they always have.
+export const HIDDEN_SUB_ITEM_INDEX = 4;
+
 export function itemMainText(item: ReaderItem): string {
   return 'head' in item ? item.head : item.text;
 }

@@ -12,7 +12,7 @@ import TTSButton from "@/app/components/reading/TTSButton";
 import { useItemActions } from "@/app/hooks/useItemActions";
 import { COLORS, THEME } from "@/lib/constants";
 import { hasIllustration, splitUnitParts, type UnitPart } from "@/lib/content/unitParts";
-import { toMatchText } from "@/lib/content/bookModel";
+import { HIDDEN_SUB_ITEM_INDEX, toMatchText } from "@/lib/content/bookModel";
 import type { SentenceLocation } from "@/lib/content/explanationContext";
 import type { ReadAloudStatus } from "@/lib/audio/readAloudPlayer";
 import { toTint } from "@/lib/utils/colorTint";
@@ -23,8 +23,6 @@ import type { ImageMap } from "@/lib/types";
 const HIGHLIGHT_MS = 3000;
 const REPHRASE_CARD_TRANSITION = "background-color 3s ease, border-left 0.2s ease";
 const SELECTABLE_TEXT_STYLE: CSSProperties = { userSelect: "text", cursor: "text" };
-// The simpler versions show every line but the fifth, as they always have.
-const HIDDEN_SUB_ITEM_INDEX = 4;
 
 interface ReaderItemProps {
   globalIndex: number;
