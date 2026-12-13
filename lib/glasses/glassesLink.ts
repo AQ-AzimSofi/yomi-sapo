@@ -21,10 +21,9 @@ export type GlassesCommand = 'toggle' | 'previousLine' | 'nextLine' | 'replayLin
 
 const GLASSES_COMMANDS: readonly GlassesCommand[] = ['toggle', 'previousLine', 'nextLine', 'replayLine'];
 
+// Only wss: the reader is served over https, where the browser refuses a plain ws: socket.
 function isRelayUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false;
-  const { protocol } = new URL(value);
-  return protocol === 'wss:' || protocol === 'ws:';
+  return URL.canParse(value) && new URL(value).protocol === 'wss:';
 }
 
 /** Reads the link the relay's /pair page opens: #relay=<ws url>&token=<token>. */
@@ -56,14 +55,20 @@ export function glassesSocketUrl({ relayUrl, token }: GlassesLinkConfig): string
   return url.toString();
 }
 
-const unitText = (unit: PlayableUnit | undefined) => (unit ? cleanTextForTTS(unit.main) : '');
+// Which text of a unit is being read aloud: the original sentence or its rephrase.
+export type UnitPart = 'main' | 'sub';
+
+function unitText(unit: PlayableUnit | undefined, part: UnitPart): string {
+  if (!unit) return '';
+  return cleanTextForTTS(part === 'sub' && unit.sub ? unit.sub : unit.main);
+}
 
 /** The sentence being read and its neighbours, as plain text for the glasses. */
-export function linesAround(units: readonly PlayableUnit[], index: number): GlassesLines {
+export function linesAround(units: readonly PlayableUnit[], index: number, part: UnitPart): GlassesLines {
   return {
-    previous: unitText(units[index - 1]),
-    current: unitText(units[index]),
-    next: unitText(units[index + 1]),
+    previous: unitText(units[index - 1], part),
+    current: unitText(units[index], part),
+    next: unitText(units[index + 1], part),
   };
 }
 
