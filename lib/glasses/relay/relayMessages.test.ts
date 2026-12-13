@@ -44,4 +44,13 @@ describe('parseRelayClientMessage', () => {
   it('Test_parseRelayClientMessage_RejectsMalformedJson', () => {
     expect(parseRelayClientMessage('{')).toBeNull();
   });
+
+  it('Test_parseRelayClientMessage_ReadsASeq', () => {
+    expect(parse({ type: 'lines', lines: LINES, seq: 3 })).toEqual({ type: 'lines', lines: LINES, seq: 3 });
+  });
+
+  it('Test_parseRelayClientMessage_RejectsANonIntegerSeq', () => {
+    expect(parse({ type: 'lines', lines: null, seq: 1.5 })).toBeNull();
+  });
 });
+

@@ -9,7 +9,9 @@ export type RelayRole = 'player' | 'glasses';
 // keepalive replaces the server's ping: API Gateway never pings clients, so a client that stops sending it counts as gone.
 export type RelayClientMessage =
   | { type: 'hello'; role: RelayRole }
-  | { type: 'lines'; lines: GlassesLines | null }
+  // seq rises with every lines message on one socket: API Gateway can run two frames from one socket at once, so the
+  // relay uses it to drop an older sentence that finishes last.
+  | { type: 'lines'; lines: GlassesLines | null; seq?: number }
   | { type: 'command'; action: GlassesCommand }
   | { type: 'keepalive' };
 
@@ -41,15 +43,23 @@ function parseLines(value: unknown): GlassesLines | null {
   return isValid ? { previous: previous as string, current: current as string, next: next as string } : null;
 }
 
+// Optional for clients that predate it; null means present but not a usable number.
+function parseSeq(value: unknown): { seq?: number } | null {
+  if (value === undefined) return {};
+  return Number.isSafeInteger(value) ? { seq: value as number } : null;
+}
+
 const PARSERS: Record<string, (message: JsonRecord) => RelayClientMessage | null> = {
   hello: (message) => {
     const role = RELAY_ROLES.find((candidate) => candidate === message.role);
     return role ? { type: 'hello', role } : null;
   },
   lines: (message) => {
-    if (message.lines === null) return { type: 'lines', lines: null };
+    const seq = parseSeq(message.seq);
+    if (seq === null) return null;
+    if (message.lines === null) return { type: 'lines', lines: null, ...seq };
     const lines = parseLines(message.lines);
-    return lines ? { type: 'lines', lines } : null;
+    return lines ? { type: 'lines', lines, ...seq } : null;
   },
   command: (message) => {
     const action = GLASSES_COMMANDS.find((command) => command === message.action);
