@@ -1,4 +1,4 @@
-import { GoneException, PostToConnectionCommand } from '@aws-sdk/client-apigatewaymanagementapi';
+import { DeleteConnectionCommand, GoneException, PostToConnectionCommand } from '@aws-sdk/client-apigatewaymanagementapi';
 import type { ApiGatewayManagementApiClient } from '@aws-sdk/client-apigatewaymanagementapi';
 import type { RelayDeliverer } from './relayProcessor';
 
@@ -10,6 +10,14 @@ export function createApiGatewayDeliverer(client: ApiGatewayManagementApiClient)
         return 'sent';
       } catch (error) {
         if (error instanceof GoneException) return 'gone';
+        throw error;
+      }
+    },
+    close: async (connectionId) => {
+      try {
+        await client.send(new DeleteConnectionCommand({ ConnectionId: connectionId }));
+      } catch (error) {
+        if (error instanceof GoneException) return;
         throw error;
       }
     },
