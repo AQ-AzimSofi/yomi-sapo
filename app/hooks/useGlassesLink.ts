@@ -21,6 +21,15 @@ interface UseGlassesLinkOptions {
   onCommand: (command: GlassesCommand) => void;
 }
 
+/**
+ * What the glasses should show: nothing once the reader stops (index -1), otherwise the unit being read
+ * and its neighbours. 'both' reads the original first, so only 'sub' shows the rephrase.
+ */
+export function linesForReader(units: readonly PlayableUnit[], index: number, contentMode: AudioBookContentMode): GlassesLines | null {
+  if (index < 0) return null;
+  return linesAround(units, index, contentMode === 'sub' ? 'sub' : 'main');
+}
+
 /** Shows the sentence being read on linked Even G2 glasses and lets their taps and swipes drive playback. */
 export function useGlassesLink({ isEnabled, units, index, contentMode, onCommand }: UseGlassesLinkOptions) {
   const relayRef = useRef<GlassesRelay | null>(null);
@@ -49,8 +58,7 @@ export function useGlassesLink({ isEnabled, units, index, contentMode, onCommand
   }, [isEnabled]);
 
   useEffect(() => {
-    // 'both' reads the original first, so the glasses show it; only 'sub' reads the rephrase alone.
-    const lines = index < 0 ? null : linesAround(units, index, contentMode === 'sub' ? 'sub' : 'main');
+    const lines = linesForReader(units, index, contentMode);
     linesRef.current = lines;
     relayRef.current?.sendLines(lines);
   }, [units, index, contentMode]);
