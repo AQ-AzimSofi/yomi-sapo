@@ -5,13 +5,20 @@ import { verifySession } from '@/lib/auth/session';
 import { findPublicBook } from '@/lib/publicBooks';
 
 // What a signed-out guest may reach: the home redirect ('/') and public library,
-// and the reader ('/read') for an allowlisted book (checked against the query params).
+// the glasses pairing page ('/glasses-link'), and the reader ('/read') for an allowlisted
+// book (checked against the query params).
 // A preview book's illustrations and metadata come through /api/book-assets, which
 // applies the same allowlist itself.
 function isGuestAllowed(request: NextRequest): boolean {
   const path = request.nextUrl.pathname;
 
   if (path === '/' || path === '/library') {
+    return true;
+  }
+
+  // The pairing link carries its values in the fragment, which a login redirect would lose.
+  // The page only writes localStorage; the relay checks the token itself.
+  if (path === '/glasses-link') {
     return true;
   }
 

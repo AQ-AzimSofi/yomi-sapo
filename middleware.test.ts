@@ -81,6 +81,10 @@ describe('middleware', () => {
     expect(await runMiddleware('/library')).toEqual(PASS_THROUGH);
   });
 
+  it('lets a guest open the glasses pairing page, so its link fragment is kept', async () => {
+    expect(await runMiddleware('/glasses-link')).toEqual(PASS_THROUGH);
+  });
+
   it('lets a guest open the reader for an allowlisted book', async () => {
     const { directory, fileName } = PUBLIC_BOOKS[0];
 
