@@ -52,13 +52,13 @@ describe('connectGlassesRelay', () => {
   it('Test_connectGlassesRelay_SaysHelloAndSendsTheCurrentLinesOnOpen', () => {
     const { sockets } = connectWithFakes();
     sockets[0].emit('open');
-    expect(sockets[0].sent).toEqual([{ type: 'hello', role: 'player' }, { type: 'lines', lines: LINES }]);
+    expect(sockets[0].sent).toEqual([{ type: 'hello', role: 'player' }, { type: 'lines', lines: LINES, seq: 1 }]);
   });
 
   it('Test_connectGlassesRelay_NotReading_SendsNullLinesOnOpen', () => {
     const { sockets } = connectWithFakes(() => null);
     sockets[0].emit('open');
-    expect(sockets[0].sent).toEqual([{ type: 'hello', role: 'player' }, { type: 'lines', lines: null }]);
+    expect(sockets[0].sent).toEqual([{ type: 'hello', role: 'player' }, { type: 'lines', lines: null, seq: 1 }]);
   });
 
   it('Test_connectGlassesRelay_SendsNoLinesBeforeTheSocketIsOpen', () => {
@@ -102,7 +102,7 @@ describe('connectGlassesRelay', () => {
     const { relay, sockets } = connectWithFakes(() => null);
     sockets[0].emit('open');
     relay.sendLines(null);
-    expect(sockets[0].sent.at(-1)).toEqual({ type: 'lines', lines: null });
+    expect(sockets[0].sent.at(-1)).toMatchObject({ type: 'lines', lines: null });
   });
 
   it('Test_connectGlassesRelay_StopsReconnectingOnceClosed', () => {
@@ -128,8 +128,22 @@ describe('connectGlassesRelay', () => {
     const { sockets } = connectWithFakes();
     sockets[0].emit('open');
     sockets[0].emit('close');
-    const sentBefore = sockets[0].sent.length;
-    vi.advanceTimersByTime(KEEPALIVE_MS * 2);
-    expect(sockets[0].sent.length).toBe(sentBefore);
+    // Only the reconnect timer is left.
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('Test_connectGlassesRelay_CloseStopsTheKeepalive', () => {
+    vi.useFakeTimers();
+    const { relay, sockets } = connectWithFakes();
+    sockets[0].emit('open');
+    relay.close();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('Test_connectGlassesRelay_NumbersEachLinesMessage', () => {
+    const { relay, sockets } = connectWithFakes();
+    sockets[0].emit('open');
+    relay.sendLines(LINES);
+    expect(sockets[0].sent.slice(1).map((message) => (message as { seq: number }).seq)).toEqual([1, 2]);
   });
 });

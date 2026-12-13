@@ -43,11 +43,14 @@ export function connectGlassesRelay({
     retryTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     keepaliveTimer: undefined as ReturnType<typeof setInterval> | undefined,
     isClosed: false,
+    // Rises with every lines message, so the cloud relay can drop one that API Gateway delivers late.
+    linesSeq: 0,
   };
 
   const sendLines = (lines: GlassesLines | null) => {
     if (connection.socket?.readyState !== OPEN) return;
-    connection.socket.send(JSON.stringify({ type: 'lines', lines }));
+    connection.linesSeq += 1;
+    connection.socket.send(JSON.stringify({ type: 'lines', lines, seq: connection.linesSeq }));
   };
 
   const stopKeepalive = () => clearInterval(connection.keepaliveTimer);
