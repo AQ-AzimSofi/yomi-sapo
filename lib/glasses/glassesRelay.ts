@@ -27,6 +27,8 @@ export interface GlassesRelay {
 const OPEN = 1;
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 10_000;
+// The cloud relay (API Gateway) never pings and drops a socket silent for 45 s; 15 s also stays under its 10-minute idle cut.
+export const KEEPALIVE_MS = 15_000;
 
 /** Connects as a player and reconnects with backoff until closed. */
 export function connectGlassesRelay({
@@ -39,15 +41,22 @@ export function connectGlassesRelay({
     socket: null as RelaySocket | null,
     retryMs: FIRST_RETRY_MS,
     retryTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+    keepaliveTimer: undefined as ReturnType<typeof setInterval> | undefined,
     isClosed: false,
+    // Rises with every lines message, so the cloud relay can drop one that API Gateway delivers late.
+    linesSeq: 0,
   };
 
   const sendLines = (lines: GlassesLines | null) => {
     if (connection.socket?.readyState !== OPEN) return;
-    connection.socket.send(JSON.stringify({ type: 'lines', lines }));
+    connection.linesSeq += 1;
+    connection.socket.send(JSON.stringify({ type: 'lines', lines, seq: connection.linesSeq }));
   };
 
+  const stopKeepalive = () => clearInterval(connection.keepaliveTimer);
+
   const scheduleRetry = () => {
+    stopKeepalive();
     if (connection.isClosed) return;
     connection.retryTimer = setTimeout(connect, connection.retryMs);
     connection.retryMs = Math.min(connection.retryMs * 2, MAX_RETRY_MS);
@@ -72,6 +81,10 @@ export function connectGlassesRelay({
       socket.send(JSON.stringify({ type: 'hello', role: 'player' }));
       // Sent even when null: the relay keeps the last lines, so a reader that died mid-sentence clears them on return.
       sendLines(getLines());
+      stopKeepalive();
+      connection.keepaliveTimer = setInterval(() => {
+        if (socket.readyState === OPEN) socket.send(JSON.stringify({ type: 'keepalive' }));
+      }, KEEPALIVE_MS);
     });
     socket.addEventListener('message', (event) => {
       const command = parseRelayCommand(String(event.data));
@@ -87,6 +100,7 @@ export function connectGlassesRelay({
     close: () => {
       connection.isClosed = true;
       clearTimeout(connection.retryTimer);
+      stopKeepalive();
       connection.socket?.close();
     },
   };

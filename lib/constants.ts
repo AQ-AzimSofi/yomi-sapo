@@ -41,6 +41,7 @@ export const API_ROUTES = {
   PRIORITIZE: '/api/prioritize',
   TRANSLATE: '/api/translate',
   NARRATION: '/api/narration',
+  GLASSES_RELAY: '/api/glasses-relay',
   BOOK_COVER: '/api/covers',
   BOOK_ASSET: '/api/book-assets',
   VOCABULARY: '/api/vocabulary',
