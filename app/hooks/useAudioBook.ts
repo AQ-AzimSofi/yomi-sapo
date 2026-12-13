@@ -443,12 +443,16 @@ export function useAudioBook({
       // the source change; the seek still lands on loadedmetadata, before any sound.
       const earlyPlay = audio.readyState < HTMLMediaElement.HAVE_METADATA ? audio.play() : null;
       earlyPlay?.catch(() => undefined);
+      // A newer step that has not taken this element yet (a TTS step still fetching) would otherwise hear
+      // this stale step's early play; a newer recorded step installs its own onended, and owns the element.
+      const silenceIfSuperseded = () => {
+        if (token === playTokenRef.current) return;
+        if (earlyPlay && audio.onended === onEnded) audio.pause();
+      };
       try {
         await seekTo(audio, cue.start);
         if (token !== playTokenRef.current) {
-          // A newer step that has not taken this element yet (a TTS step still fetching) would otherwise hear
-          // the stale cue start; a newer recorded step installs its own onended, and owns the element.
-          if (earlyPlay && audio.onended === onEnded) audio.pause();
+          silenceIfSuperseded();
           return false;
         }
         // A cue starting past the end means the hosted recording is shorter than the
@@ -463,6 +467,7 @@ export function useAudioBook({
         await withTimeout(earlyPlay ?? audio.play(), 'Narration audio did not start playing', NARRATION_LOAD_TIMEOUT_MS);
         return true;
       } catch (error) {
+        silenceIfSuperseded();
         stopOnFailure(error);
         return false;
       }
