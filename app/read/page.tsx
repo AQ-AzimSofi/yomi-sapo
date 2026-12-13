@@ -353,7 +353,13 @@ function ReaderContent({
     [togglePlayPause, audioPrev, audioNext, audioReplay]
   );
 
-  useGlassesLink({ isEnabled: audiobookEnabled, units: playableUnits, index: audioIndex, onCommand: runGlassesCommand });
+  useGlassesLink({
+    isEnabled: audiobookEnabled,
+    units: playableUnits,
+    index: audioIndex,
+    contentMode,
+    onCommand: runGlassesCommand,
+  });
 
   // Each item used to own its player, so leaving the page or the book silenced it.
   useEffect(() => {

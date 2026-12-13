@@ -10,18 +10,19 @@ import {
   type GlassesLines,
 } from '@/lib/glasses/glassesLink';
 import { connectGlassesRelay, type GlassesRelay } from '@/lib/glasses/glassesRelay';
-import type { PlayableUnit } from '@/lib/types';
+import type { AudioBookContentMode, PlayableUnit } from '@/lib/types';
 
 interface UseGlassesLinkOptions {
   isEnabled: boolean;
   units: PlayableUnit[];
   // The unit the audiobook is reading, or -1 before it starts.
   index: number;
+  contentMode: AudioBookContentMode;
   onCommand: (command: GlassesCommand) => void;
 }
 
 /** Shows the sentence being read on linked Even G2 glasses and lets their taps and swipes drive playback. */
-export function useGlassesLink({ isEnabled, units, index, onCommand }: UseGlassesLinkOptions) {
+export function useGlassesLink({ isEnabled, units, index, contentMode, onCommand }: UseGlassesLinkOptions) {
   const relayRef = useRef<GlassesRelay | null>(null);
   const linesRef = useRef<GlassesLines | null>(null);
   const onCommandRef = useRef(onCommand);
@@ -41,15 +42,16 @@ export function useGlassesLink({ isEnabled, units, index, onCommand }: UseGlasse
     });
     relayRef.current = relay;
     return () => {
+      relay.sendLines(null);
       relay.close();
       relayRef.current = null;
     };
   }, [isEnabled]);
 
   useEffect(() => {
-    if (index < 0) return;
-    const lines = linesAround(units, index);
+    // 'both' reads the original first, so the glasses show it; only 'sub' reads the rephrase alone.
+    const lines = index < 0 ? null : linesAround(units, index, contentMode === 'sub' ? 'sub' : 'main');
     linesRef.current = lines;
     relayRef.current?.sendLines(lines);
-  }, [units, index]);
+  }, [units, index, contentMode]);
 }
