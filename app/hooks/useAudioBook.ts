@@ -437,6 +437,11 @@ export function useAudioBook({
 
     /** Seeks to the cue and starts playing. Returns false when it stopped playback instead. */
     const seekAndPlay = async (): Promise<boolean> => {
+      // An unloaded recording (first play, or its src just put back after a silent hold) waits for the
+      // network before it can seek. On a locked iPhone play() is called before that wait, straight after
+      // the source change; the seek still lands on loadedmetadata, before any sound.
+      const earlyPlay = audio.readyState < HTMLMediaElement.HAVE_METADATA ? audio.play() : null;
+      earlyPlay?.catch(() => undefined);
       try {
         await seekTo(audio, cue.start);
         if (token !== playTokenRef.current) return false;
@@ -449,7 +454,7 @@ export function useAudioBook({
         }
         // Seeking into an unbuffered range can leave play() pending indefinitely on
         // a hung range request, which would pin the player on its loading spinner.
-        await withTimeout(audio.play(), 'Narration audio did not start playing', NARRATION_LOAD_TIMEOUT_MS);
+        await withTimeout(earlyPlay ?? audio.play(), 'Narration audio did not start playing', NARRATION_LOAD_TIMEOUT_MS);
         return true;
       } catch (error) {
         stopOnFailure(error);
