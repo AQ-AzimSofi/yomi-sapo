@@ -33,6 +33,7 @@ import {
 } from '@/lib/content/bookModel';
 import { copyTextForPages, copyTextWithRephraseForPages } from '@/lib/content/copyText';
 import { useAudioBook } from '@/app/hooks/useAudioBook';
+import { useMediaSession } from '@/app/hooks/useMediaSession';
 import { useNarration } from '@/app/hooks/useNarration';
 import { useReadAloud } from '@/app/hooks/useReadAloud';
 import { useOpenedOnce } from '@/app/hooks/useOpenedOnce';
@@ -324,6 +325,14 @@ function ReaderContent({
     contentMode,
     narration,
     getStartIndex,
+  });
+
+  useMediaSession({
+    title: book ? rubyRegistryKey(book).bookName : '',
+    status: audioStatus,
+    togglePlayPause,
+    next: audioNext,
+    previous: audioPrev,
   });
 
   const { state: readAloud, toggle: toggleReadAloud, stop: stopReadAloud } = useReadAloud(audioSpeed);
