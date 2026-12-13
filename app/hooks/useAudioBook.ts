@@ -6,6 +6,7 @@ import type { AudioBookContentMode, NarrationCue, NarrationManifest, PlayableUni
 import { cleanTextForTTS } from '@/lib/utils/ttsTextCleaner';
 import { fetchTTS } from '@/lib/utils/ttsCache';
 import { canPlayThroughInto } from '@/lib/audio/narrationHandoff';
+import { buildSilentWavDataUrl, holdWithSilence, restoreHeldAudio, type HeldAudio } from '@/lib/audio/silentHold';
 
 export type AudioBookStatus = 'idle' | 'loading' | 'playing' | 'paused';
 
@@ -17,6 +18,9 @@ interface PlayStep {
 
 const MAX_CONSECUTIVE_FAILURES = 3;
 const NARRATION_LOAD_TIMEOUT_MS = 20000;
+// A pause longer than this really pauses: looping silence for hours would drain the battery,
+// at the cost of the glasses no longer resuming a phone that is locked by then.
+const MAX_SILENT_HOLD_MS = 30 * 60_000;
 const TTS_FETCH_TIMEOUT_MS = 30000;
 
 interface UseAudioBookOptions {
@@ -141,6 +145,9 @@ export function useAudioBook({
   // element after the previous one ends, but lets the same element play its next clip.
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const narrationUrlRef = useRef<string | null>(null);
+  const heldAudioRef = useRef<HeldAudio | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const silentUrlRef = useRef<string | null>(null);
   const narrationFailuresRef = useRef(0);
   const narrationDisabledRef = useRef(false);
 
@@ -211,6 +218,8 @@ export function useAudioBook({
     if (!discardNarrationAudio()) return;
     // Dropping the recording mid-sentence has to cancel the play in flight too,
     // or the player keeps reporting itself as playing with nothing to play.
+    clearTimeout(holdTimerRef.current);
+    heldAudioRef.current = null;
     audioRef.current = null;
     playTokenRef.current++;
     isAutoRef.current = false;
@@ -238,7 +247,18 @@ export function useAudioBook({
     setCursor(-1);
   }, []);
 
+  /** Ends a silent hold, putting the paused clip back on its element. Returns what was held. */
+  const releaseHold = useCallback((): HeldAudio | null => {
+    const held = heldAudioRef.current;
+    if (!held) return null;
+    clearTimeout(holdTimerRef.current);
+    heldAudioRef.current = null;
+    if (audioRef.current) restoreHeldAudio(audioRef.current, held);
+    return held;
+  }, []);
+
   const detachAudio = useCallback(() => {
+    releaseHold();
     const audio = audioRef.current;
     if (!audio) return;
     audio.onended = null;
@@ -248,7 +268,7 @@ export function useAudioBook({
     // Both elements are reused for the next unit: clearing the narration src would
     // re-download the recording, and clearing the TTS one would end the iOS session.
     audioRef.current = null;
-  }, []);
+  }, [releaseHold]);
 
   // A stopped reader must leave no clip loaded for the lock screen to replay.
   const emptyTtsAudio = useCallback(() => {
@@ -529,8 +549,15 @@ export function useAudioBook({
 
   const pause = useCallback(() => {
     if (statusRef.current !== 'playing') return;
-    audioRef.current?.pause();
+    const audio = audioRef.current;
     updateStatus('paused');
+    if (!audio) return;
+    silentUrlRef.current ??= buildSilentWavDataUrl();
+    const held = holdWithSilence(audio, silentUrlRef.current);
+    heldAudioRef.current = held;
+    holdTimerRef.current = setTimeout(() => {
+      if (heldAudioRef.current === held) audio.pause();
+    }, MAX_SILENT_HOLD_MS);
   }, [updateStatus]);
 
   const resume = useCallback(() => {
@@ -540,13 +567,17 @@ export function useAudioBook({
       updateStatus('idle');
       return;
     }
-    audio.play()
+    const held = releaseHold();
+    // play() has to be called straight after the source swap, as when a TTS clip follows the last;
+    // the seek back to the paused position lands on loadedmetadata, before any sound.
+    const seeking = held ? seekTo(audio, held.timeSecs) : Promise.resolve();
+    Promise.all([audio.play(), seeking])
       .then(() => updateStatus('playing'))
       .catch((error) => {
         console.error('Audiobook resume failed:', error);
         updateStatus('idle');
       });
-  }, [updateStatus]);
+  }, [releaseHold, updateStatus]);
 
   const stop = useCallback(() => {
     playTokenRef.current++;
