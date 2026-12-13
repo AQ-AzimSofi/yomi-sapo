@@ -34,6 +34,8 @@ import {
 import { copyTextForPages, copyTextWithRephraseForPages } from '@/lib/content/copyText';
 import { useAudioBook } from '@/app/hooks/useAudioBook';
 import { useMediaSession } from '@/app/hooks/useMediaSession';
+import { useGlassesLink } from '@/app/hooks/useGlassesLink';
+import type { GlassesCommand } from '@/lib/glasses/glassesLink';
 import { useNarration } from '@/app/hooks/useNarration';
 import { useReadAloud } from '@/app/hooks/useReadAloud';
 import { useOpenedOnce } from '@/app/hooks/useOpenedOnce';
@@ -337,6 +339,21 @@ function ReaderContent({
     next: audioNext,
     previous: audioPrev,
   });
+
+  const runGlassesCommand = useCallback(
+    (command: GlassesCommand) => {
+      const actions: Record<GlassesCommand, () => void> = {
+        toggle: togglePlayPause,
+        previousLine: audioPrev,
+        nextLine: audioNext,
+        replayLine: audioReplay,
+      };
+      actions[command]();
+    },
+    [togglePlayPause, audioPrev, audioNext, audioReplay]
+  );
+
+  useGlassesLink({ isEnabled: audiobookEnabled, units: playableUnits, index: audioIndex, onCommand: runGlassesCommand });
 
   // Each item used to own its player, so leaving the page or the book silenced it.
   useEffect(() => {
