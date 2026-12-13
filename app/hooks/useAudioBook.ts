@@ -585,6 +585,9 @@ export function useAudioBook({
       .then(() => updateStatus('playing'))
       .catch((error) => {
         console.error('Audiobook resume failed:', error);
+        // A play() that resolves after the timeout must not sound, or carry on through its restored handlers.
+        audio.pause();
+        isAutoRef.current = false;
         updateStatus('idle');
       });
   }, [releaseHold, updateStatus]);
