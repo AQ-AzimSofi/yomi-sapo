@@ -13,17 +13,17 @@ reader (useGlassesLink)  --hello / lines / keepalive-->  relay  --lines-->     g
 
 | File | What |
 | --- | --- |
-| `app/glasses-link/page.tsx` | Pairing page. "Use the yomi-sapo relay" fetches `/api/glasses-relay` (owner only); a `?relay=&token=` link from the PC relay's `/pair` page works too |
+| `app/glasses-link/page.tsx` | Pairing page. "Use the yomi-sapo relay" fetches `/api/glasses-relay` (owner only); a `#relay=...&token=...` link from the PC relay's `/pair` page works too |
 | `lib/glasses/glassesLink.ts` | Stored link (localStorage), socket URL, `linesAround` (furigana stripped) |
 | `lib/glasses/glassesRelay.ts` | Reconnecting WebSocket client: hello on open, rising `seq` on every `lines`, keepalive every 15 s |
-| `app/hooks/useGlassesLink.ts` | Sends lines for the unit being read (null when stopped); maps commands `toggle`, `previousLine`, `nextLine`, `replayLine` |
+| `app/hooks/useGlassesLink.ts` | Sends lines for the unit being read (null when stopped) and passes glasses commands (`toggle`, `previousLine`, `nextLine`, `replayLine`) to `onCommand`; `app/read/page.tsx` maps them to play/pause, previous, next and replay |
 
 In "both" content mode the glasses show the original sentence; only "sub" mode shows the rephrase.
 
 ## Relay (production)
 
 - `sst.config.ts`: `GlassesRelay` (ApiGatewayWebSocket, domain `relay.yomi-sapo.click`, path `ws`),
-  `GlassesRelayState` (Dynamo), one Lambda on `$connect`, `$disconnect`, `$default`.
+  `GlassesRelayState` (Dynamo), one handler (`lib/glasses/relay/handler.handler`), deployed as a Lambda per route for `$connect`, `$disconnect` and `$default`.
 - Token: SSM `yomi-sapo-<stage>-GLASSES_RELAY_TOKEN` (SecureString). `$connect` without it returns 401.
   The same token is baked into the glasses package, so rotating it means re-packing the glasses app.
 - `lib/glasses/relay/`:
