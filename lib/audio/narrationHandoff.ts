@@ -1,7 +1,8 @@
 import type { NarrationCue } from '@/lib/types';
 
-// Aligned cues end and start inside the narrator's pause, so a gap this short is
-// silence worth playing through; a longer one is skipped content and needs a seek.
+// Neighbouring cues usually meet inside the narrator's pause, so a gap this short is
+// played through. It can also hold a short spoken line that matched no reader unit
+// (build-narration skips those), which is then heard rather than cut. Longer gaps seek.
 export const MAX_PLAY_THROUGH_GAP_SECS = 3;
 // timeupdate fires a few times per second, so the playhead can already be a little
 // past the next cue's start when the previous cue's end is noticed.
