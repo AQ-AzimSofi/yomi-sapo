@@ -576,14 +576,18 @@ export function useAudioBook({
       return;
     }
     const held = releaseHold();
+    const token = playTokenRef.current;
     // play() has to be called straight after the source swap, as when a TTS clip follows the last;
     // the seek back to the paused position lands on loadedmetadata, before any sound.
     const seeking = held ? seekTo(audio, held.timeSecs) : Promise.resolve();
     // A recording reloads on resume, and its range request can hang like the first load does.
     const playing = withTimeout(audio.play(), 'Audiobook did not resume', NARRATION_LOAD_TIMEOUT_MS);
     Promise.all([playing, seeking])
-      .then(() => updateStatus('playing'))
+      .then(() => {
+        if (token === playTokenRef.current) updateStatus('playing');
+      })
       .catch((error) => {
+        if (token !== playTokenRef.current) return;
         console.error('Audiobook resume failed:', error);
         // A play() that resolves after the timeout must not sound, or carry on through its restored handlers.
         audio.pause();
