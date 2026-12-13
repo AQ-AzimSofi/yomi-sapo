@@ -652,10 +652,11 @@ export function useAudioBook({
     if (step) playStep(step, continueAuto);
   }, [resolveStartIndex, playStep]);
 
+  // Replay always reads on afterwards: a listener replays a sentence to hear it again, not to stop there,
+  // and on the glasses a double tap can arrive after the single tap that paused the reader.
   const replay = useCallback(() => {
-    const continueAuto = statusRef.current !== 'paused';
     const step = stepAtOrAfter(unitsRef.current, resolveStartIndex(), contentModeRef.current);
-    if (step) playStep(step, continueAuto);
+    if (step) playStep(step, true);
   }, [resolveStartIndex, playStep]);
 
   const playSub = useCallback(() => {
