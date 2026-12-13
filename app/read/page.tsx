@@ -327,15 +327,16 @@ function ReaderContent({
     getStartIndex,
   });
 
+  const { state: readAloud, toggle: toggleReadAloud, stop: stopReadAloud } = useReadAloud(audioSpeed);
+
   useMediaSession({
     title: book ? rubyRegistryKey(book).bookName : '',
+    isEnabled: audiobookEnabled && readAloud.status === 'idle',
     status: audioStatus,
     togglePlayPause,
     next: audioNext,
     previous: audioPrev,
   });
-
-  const { state: readAloud, toggle: toggleReadAloud, stop: stopReadAloud } = useReadAloud(audioSpeed);
 
   // Each item used to own its player, so leaving the page or the book silenced it.
   useEffect(() => {
