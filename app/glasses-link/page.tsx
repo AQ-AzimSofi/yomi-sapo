@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { STORAGE_KEYS } from '@/lib/constants';
+import { ApiError, fetchGlassesRelayLink } from '@/lib/api/client';
+import { loginPathReturningTo } from '@/lib/auth/loginPath';
 import { parseGlassesLinkFragment, parseStoredGlassesLink, type GlassesLinkConfig } from '@/lib/glasses/glassesLink';
 
 type LinkState =
@@ -11,12 +13,16 @@ type LinkState =
 
 const relayHost = (link: GlassesLinkConfig) => new URL(link.relayUrl).host;
 
+type OwnRelayError = 'signed-out' | 'unavailable';
+
 /**
- * Opened from the relay's /pair page. A link from the address is only offered: anyone can send
- * such a URL, so it is saved after the user checks the relay address and taps Link.
+ * Links this browser to a glasses relay: yomi-sapo's own, fetched for the signed-in owner, or one
+ * opened from the even-audiobook relay's /pair page. A link from the address is only offered: anyone
+ * can send such a URL, so it is saved after the user checks the relay address and taps Link.
  */
 export default function GlassesLinkPage() {
   const [linkState, setLinkState] = useState<LinkState>({ isLoaded: false });
+  const [ownRelayError, setOwnRelayError] = useState<OwnRelayError | null>(null);
 
   useEffect(() => {
     const offered = parseGlassesLinkFragment(window.location.hash);
@@ -32,6 +38,15 @@ export default function GlassesLinkPage() {
   const accept = (link: GlassesLinkConfig) => {
     localStorage.setItem(STORAGE_KEYS.GLASSES_LINK, JSON.stringify(link));
     setLinkState({ isLoaded: true, saved: link, offered: null });
+  };
+
+  const linkOwnRelay = async () => {
+    setOwnRelayError(null);
+    try {
+      accept(await fetchGlassesRelayLink());
+    } catch (error) {
+      setOwnRelayError(error instanceof ApiError && error.status === 401 ? 'signed-out' : 'unavailable');
+    }
   };
 
   const unlink = () => {
@@ -66,7 +81,21 @@ export default function GlassesLinkPage() {
           </div>
         </>
       )}
-      {!offered && !saved && <p>Not linked. Open the relay&apos;s /pair page on this phone and tap the link there.</p>}
+      {!offered && !saved && <p>Not linked.</p>}
+      {!offered && (
+        <section className="space-y-2">
+          <button onClick={linkOwnRelay} className="px-4 py-2 rounded-lg bg-black text-white">
+            Use the yomi-sapo relay
+          </button>
+          {ownRelayError === 'signed-out' && (
+            <p className="text-red-600">
+              <Link href={loginPathReturningTo(window.location)} className="underline">Sign in</Link> first, then try again.
+            </p>
+          )}
+          {ownRelayError === 'unavailable' && <p className="text-red-600">The yomi-sapo relay is not available right now. Try again later.</p>}
+          <p className="text-sm text-gray-500">To use a relay on your own computer instead, open its /pair page on this phone.</p>
+        </section>
+      )}
     </main>
   );
 }
