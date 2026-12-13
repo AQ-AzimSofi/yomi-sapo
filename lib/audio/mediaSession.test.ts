@@ -37,6 +37,18 @@ describe('bindMediaSession', () => {
     expect(controls.togglePlayPause).toHaveBeenCalledTimes(1);
   });
 
+  it('Test_bindMediaSession_PauseResumesWhilePaused', () => {
+    const { press, controls } = bindWith('paused');
+    press('pause');
+    expect(controls.togglePlayPause).toHaveBeenCalledTimes(1);
+  });
+
+  it('Test_bindMediaSession_PauseDoesNothingWhileLoading', () => {
+    const { press, controls } = bindWith('loading');
+    press('pause');
+    expect(controls.togglePlayPause).not.toHaveBeenCalled();
+  });
+
   it('Test_bindMediaSession_PauseDoesNothingWhenIdle', () => {
     const { press, controls } = bindWith('idle');
     press('pause');

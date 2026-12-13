@@ -6,6 +6,7 @@ import type { AudioBookContentMode, NarrationCue, NarrationManifest, PlayableUni
 import { cleanTextForTTS } from '@/lib/utils/ttsTextCleaner';
 import { fetchTTS } from '@/lib/utils/ttsCache';
 import { canPlayThroughInto } from '@/lib/audio/narrationHandoff';
+import { buildSilentWavDataUrl, holdWithSilence, restoreHeldAudio, type HeldAudio } from '@/lib/audio/silentHold';
 
 export type AudioBookStatus = 'idle' | 'loading' | 'playing' | 'paused';
 
@@ -17,6 +18,9 @@ interface PlayStep {
 
 const MAX_CONSECUTIVE_FAILURES = 3;
 const NARRATION_LOAD_TIMEOUT_MS = 20000;
+// A pause longer than this really pauses: looping silence for hours would drain the battery,
+// at the cost of the glasses no longer resuming a phone that is locked by then.
+const MAX_SILENT_HOLD_MS = 30 * 60_000;
 const TTS_FETCH_TIMEOUT_MS = 30000;
 
 interface UseAudioBookOptions {
@@ -141,6 +145,9 @@ export function useAudioBook({
   // element after the previous one ends, but lets the same element play its next clip.
   const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const narrationUrlRef = useRef<string | null>(null);
+  const heldAudioRef = useRef<HeldAudio | null>(null);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const silentUrlRef = useRef<string | null>(null);
   const narrationFailuresRef = useRef(0);
   const narrationDisabledRef = useRef(false);
 
@@ -211,6 +218,8 @@ export function useAudioBook({
     if (!discardNarrationAudio()) return;
     // Dropping the recording mid-sentence has to cancel the play in flight too,
     // or the player keeps reporting itself as playing with nothing to play.
+    clearTimeout(holdTimerRef.current);
+    heldAudioRef.current = null;
     audioRef.current = null;
     playTokenRef.current++;
     isAutoRef.current = false;
@@ -238,7 +247,22 @@ export function useAudioBook({
     setCursor(-1);
   }, []);
 
+  /** Ends a silent hold, putting the paused clip back on its element. Returns what was held. */
+  const releaseHold = useCallback((): HeldAudio | null => {
+    const held = heldAudioRef.current;
+    if (!held) return null;
+    clearTimeout(holdTimerRef.current);
+    heldAudioRef.current = null;
+    const audio = audioRef.current;
+    if (!audio) return held;
+    restoreHeldAudio(audio, held);
+    // The speed may have changed while paused; setSpeed only reached the silent loop.
+    audio.playbackRate = speedRef.current;
+    return held;
+  }, []);
+
   const detachAudio = useCallback(() => {
+    releaseHold();
     const audio = audioRef.current;
     if (!audio) return;
     audio.onended = null;
@@ -248,7 +272,7 @@ export function useAudioBook({
     // Both elements are reused for the next unit: clearing the narration src would
     // re-download the recording, and clearing the TTS one would end the iOS session.
     audioRef.current = null;
-  }, []);
+  }, [releaseHold]);
 
   // A stopped reader must leave no clip loaded for the lock screen to replay.
   const emptyTtsAudio = useCallback(() => {
@@ -407,15 +431,30 @@ export function useAudioBook({
     };
     // The recording can run out before the cue end is crossed, which would
     // otherwise leave playback stuck reporting itself as playing.
-    audio.onended = () => advanceAfter(token);
+    const onEnded = () => advanceAfter(token);
+    audio.onended = onEnded;
     audio.onerror = () => stopOnFailure(audio.error);
     audioRef.current = audio;
 
     /** Seeks to the cue and starts playing. Returns false when it stopped playback instead. */
     const seekAndPlay = async (): Promise<boolean> => {
+      // An unloaded recording (first play, or its src just put back after a silent hold) waits for the
+      // network before it can seek. On a locked iPhone play() is called before that wait, straight after
+      // the source change; the seek still lands on loadedmetadata, before any sound.
+      const earlyPlay = audio.readyState < HTMLMediaElement.HAVE_METADATA ? audio.play() : null;
+      earlyPlay?.catch(() => undefined);
+      // A newer step that has not taken this element yet (a TTS step still fetching) would otherwise hear
+      // this stale step's early play; a newer recorded step installs its own onended, and owns the element.
+      const silenceIfSuperseded = () => {
+        if (token === playTokenRef.current) return;
+        if (earlyPlay && audio.onended === onEnded) audio.pause();
+      };
       try {
         await seekTo(audio, cue.start);
-        if (token !== playTokenRef.current) return false;
+        if (token !== playTokenRef.current) {
+          silenceIfSuperseded();
+          return false;
+        }
         // A cue starting past the end means the hosted recording is shorter than the
         // one it was aligned against. Playing anyway restarts the media from zero,
         // which ends, advances, and loops the whole book forever.
@@ -425,9 +464,10 @@ export function useAudioBook({
         }
         // Seeking into an unbuffered range can leave play() pending indefinitely on
         // a hung range request, which would pin the player on its loading spinner.
-        await withTimeout(audio.play(), 'Narration audio did not start playing', NARRATION_LOAD_TIMEOUT_MS);
+        await withTimeout(earlyPlay ?? audio.play(), 'Narration audio did not start playing', NARRATION_LOAD_TIMEOUT_MS);
         return true;
       } catch (error) {
+        silenceIfSuperseded();
         stopOnFailure(error);
         return false;
       }
@@ -475,11 +515,15 @@ export function useAudioBook({
       if (token !== playTokenRef.current) return;
       console.error('Audiobook TTS fetch failed:', error);
       setPlaybackError('Speech synthesis failed');
+      // A skip while paused keeps the silent hold through the fetch so the locked page stays awake;
+      // a failed fetch has nothing to play next, so the hold ends here.
+      releaseHold();
       skipOrEndOnFailure(token);
       return;
     }
     if (token !== playTokenRef.current) return;
     if (!audioBase64) {
+      releaseHold();
       advanceAfter(token);
       return;
     }
@@ -517,7 +561,7 @@ export function useAudioBook({
     consecutiveFailuresRef.current = 0;
     clearStartCursor();
     prefetch(step);
-  }, [advanceAfter, clearStartCursor, cueForStep, detachAudio, playNarration, prefetch, skipOrEndOnFailure, updateIndex, updateStatus]);
+  }, [advanceAfter, clearStartCursor, cueForStep, detachAudio, playNarration, prefetch, releaseHold, skipOrEndOnFailure, updateIndex, updateStatus]);
 
   useEffect(() => { playStepRef.current = playStep; }, [playStep]);
 
@@ -529,8 +573,15 @@ export function useAudioBook({
 
   const pause = useCallback(() => {
     if (statusRef.current !== 'playing') return;
-    audioRef.current?.pause();
+    const audio = audioRef.current;
     updateStatus('paused');
+    if (!audio) return;
+    silentUrlRef.current ??= buildSilentWavDataUrl();
+    const held = holdWithSilence(audio, silentUrlRef.current);
+    heldAudioRef.current = held;
+    holdTimerRef.current = setTimeout(() => {
+      if (heldAudioRef.current === held) audio.pause();
+    }, MAX_SILENT_HOLD_MS);
   }, [updateStatus]);
 
   const resume = useCallback(() => {
@@ -540,13 +591,26 @@ export function useAudioBook({
       updateStatus('idle');
       return;
     }
-    audio.play()
-      .then(() => updateStatus('playing'))
+    const held = releaseHold();
+    const token = playTokenRef.current;
+    // play() has to be called straight after the source swap, as when a TTS clip follows the last;
+    // the seek back to the paused position lands on loadedmetadata, before any sound.
+    const seeking = held ? seekTo(audio, held.timeSecs) : Promise.resolve();
+    // A recording reloads on resume, and its range request can hang like the first load does.
+    const playing = withTimeout(audio.play(), 'Audiobook did not resume', NARRATION_LOAD_TIMEOUT_MS);
+    Promise.all([playing, seeking])
+      .then(() => {
+        if (token === playTokenRef.current) updateStatus('playing');
+      })
       .catch((error) => {
+        if (token !== playTokenRef.current) return;
         console.error('Audiobook resume failed:', error);
+        // A play() that resolves after the timeout must not sound, or carry on through its restored handlers.
+        audio.pause();
+        isAutoRef.current = false;
         updateStatus('idle');
       });
-  }, [updateStatus]);
+  }, [releaseHold, updateStatus]);
 
   const stop = useCallback(() => {
     playTokenRef.current++;

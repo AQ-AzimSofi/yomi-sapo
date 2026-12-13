@@ -36,15 +36,17 @@ export function playbackStateFor(status: MediaSessionStatus): MediaSessionPlayba
 /** Binds the controls and returns a function that unbinds them. */
 export function bindMediaSession(session: MediaSessionLike, controls: AudioBookControls): () => void {
   const { getStatus, togglePlayPause, next, previous } = controls;
-  // The lock screen sends play and pause separately, while the reader only has a
-  // toggle, so each button acts only in the state it is meant for.
+  // The lock screen sends play and pause separately, while the reader only has a toggle.
+  // A paused reader keeps looping silence (see silentHold), so iOS may still show a pause
+  // button and send pause; while paused, either button resumes.
   const handlers: Record<string, MediaSessionActionHandler> = {
     play: () => {
       if (getStatus() === 'playing') return;
       togglePlayPause();
     },
     pause: () => {
-      if (getStatus() !== 'playing') return;
+      const status = getStatus();
+      if (status !== 'playing' && status !== 'paused') return;
       togglePlayPause();
     },
     nexttrack: () => next(),
