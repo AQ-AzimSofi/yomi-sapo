@@ -431,7 +431,8 @@ export function useAudioBook({
     };
     // The recording can run out before the cue end is crossed, which would
     // otherwise leave playback stuck reporting itself as playing.
-    audio.onended = () => advanceAfter(token);
+    const onEnded = () => advanceAfter(token);
+    audio.onended = onEnded;
     audio.onerror = () => stopOnFailure(audio.error);
     audioRef.current = audio;
 
@@ -444,7 +445,12 @@ export function useAudioBook({
       earlyPlay?.catch(() => undefined);
       try {
         await seekTo(audio, cue.start);
-        if (token !== playTokenRef.current) return false;
+        if (token !== playTokenRef.current) {
+          // A newer step that has not taken this element yet (a TTS step still fetching) would otherwise hear
+          // the stale cue start; a newer recorded step installs its own onended, and owns the element.
+          if (earlyPlay && audio.onended === onEnded) audio.pause();
+          return false;
+        }
         // A cue starting past the end means the hosted recording is shorter than the
         // one it was aligned against. Playing anyway restarts the media from zero,
         // which ends, advances, and loops the whole book forever.
