@@ -55,6 +55,12 @@ describe('connectGlassesRelay', () => {
     expect(sockets[0].sent).toEqual([{ type: 'hello', role: 'player' }, { type: 'lines', lines: LINES }]);
   });
 
+  it('Test_connectGlassesRelay_NotReading_SendsNullLinesOnOpen', () => {
+    const { sockets } = connectWithFakes(() => null);
+    sockets[0].emit('open');
+    expect(sockets[0].sent).toEqual([{ type: 'hello', role: 'player' }, { type: 'lines', lines: null }]);
+  });
+
   it('Test_connectGlassesRelay_SendsNoLinesBeforeTheSocketIsOpen', () => {
     const { relay, sockets } = connectWithFakes(() => null);
     relay.sendLines(LINES);

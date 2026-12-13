@@ -70,8 +70,8 @@ export function connectGlassesRelay({
     socket.addEventListener('open', () => {
       connection.retryMs = FIRST_RETRY_MS;
       socket.send(JSON.stringify({ type: 'hello', role: 'player' }));
-      const lines = getLines();
-      if (lines) sendLines(lines);
+      // Sent even when null: the relay keeps the last lines, so a reader that died mid-sentence clears them on return.
+      sendLines(getLines());
     });
     socket.addEventListener('message', (event) => {
       const command = parseRelayCommand(String(event.data));
