@@ -5,6 +5,7 @@ import { STORAGE_KEYS, TTS_CONFIG, type TTSVoiceGender } from '@/lib/constants';
 import type { AudioBookContentMode, NarrationCue, NarrationManifest, PlayableUnit } from '@/lib/types';
 import { cleanTextForTTS } from '@/lib/utils/ttsTextCleaner';
 import { fetchTTS } from '@/lib/utils/ttsCache';
+import { canPlayThroughInto } from '@/lib/audio/narrationHandoff';
 
 export type AudioBookStatus = 'idle' | 'loading' | 'playing' | 'paused';
 
@@ -147,7 +148,7 @@ export function useAudioBook({
   const voiceRef = useRef(voiceGender);
   const startIndexRef = useRef(getStartIndex);
   const onEndRef = useRef(onEnd);
-  const playStepRef = useRef<(step: PlayStep, isAuto: boolean) => void>(() => {});
+  const playStepRef = useRef<(step: PlayStep, isAuto: boolean, isPlayThrough?: boolean) => void>(() => {});
   const consecutiveFailuresRef = useRef(0);
 
   // A manifest whose cues are all null covers nothing, and one we gave up on is
@@ -309,9 +310,27 @@ export function useAudioBook({
     updateStatus('idle');
   }, [advanceAfter, updateStatus]);
 
+  /** The next step, when the recording can run on into its cue without pausing or seeking. */
+  const playThroughStep = useCallback((playheadSecs: number, token: number): PlayStep | null => {
+    if (token !== playTokenRef.current || !isAutoRef.current) return null;
+    const next = stepAfter(
+      unitsRef.current,
+      { index: indexRef.current, part: phaseRef.current },
+      contentModeRef.current
+    );
+    if (!next) return null;
+    const nextCue = cueForStep(next);
+    if (!nextCue || !canPlayThroughInto(playheadSecs, nextCue)) return null;
+    return next;
+  }, [cueForStep]);
+
   // A narration failure is a whole-recording problem rather than a bad clip, so
   // it stops playback instead of skipping ahead like the TTS path does.
-  const playNarration = useCallback(async (step: PlayStep, cue: NarrationCue, token: number) => {
+  const playNarration = useCallback(async (
+    step: PlayStep,
+    cue: NarrationCue,
+    { token, isPlayThrough }: { token: number; isPlayThrough: boolean }
+  ) => {
     const stopOnFailure = (error: unknown) => {
       console.error('Narration playback failed:', error);
       // A superseded step must not touch playback state -- the step that replaced
@@ -346,10 +365,14 @@ export function useAudioBook({
       return;
     }
 
+    // Pausing and seeking at every cue boundary leaves about a second of silence
+    // between sentences, so a recording that is already playing just runs on.
+    const playing = audioRef.current;
+    const isRunningOn = isPlayThrough && playing !== null && playing === narrationAudioRef.current && !playing.paused;
     // detachAudio must run first: it clears audioRef so the release inside
     // acquireNarrationAudio cannot mistake this play for one it should cancel.
-    detachAudio();
-    const audio = acquireNarrationAudio(manifest.audioUrl);
+    if (!isRunningOn) detachAudio();
+    const audio = isRunningOn && playing ? playing : acquireNarrationAudio(manifest.audioUrl);
     audio.playbackRate = speedRef.current;
     // timeupdate fires a few times per second, so playback overshoots the cue end
     // slightly -- more so above 1x, since the cadence is wall clock rather than
@@ -359,6 +382,11 @@ export function useAudioBook({
     audio.ontimeupdate = () => {
       if (audio.currentTime < cue.end) return;
       audio.ontimeupdate = null;
+      const next = playThroughStep(audio.currentTime, token);
+      if (next) {
+        playStepRef.current(next, true, true);
+        return;
+      }
       audio.pause();
       advanceAfter(token);
     };
@@ -368,23 +396,29 @@ export function useAudioBook({
     audio.onerror = () => stopOnFailure(audio.error);
     audioRef.current = audio;
 
-    try {
-      await seekTo(audio, cue.start);
-      if (token !== playTokenRef.current) return;
-      // A cue starting past the end means the hosted recording is shorter than the
-      // one it was aligned against. Playing anyway restarts the media from zero,
-      // which ends, advances, and loops the whole book forever.
-      if (isFinite(audio.duration) && cue.start >= audio.duration) {
-        stopOnFailure(new Error(`Cue starts at ${cue.start}s, past the ${audio.duration}s recording`));
-        return;
+    /** Seeks to the cue and starts playing. Returns false when it stopped playback instead. */
+    const seekAndPlay = async (): Promise<boolean> => {
+      try {
+        await seekTo(audio, cue.start);
+        if (token !== playTokenRef.current) return false;
+        // A cue starting past the end means the hosted recording is shorter than the
+        // one it was aligned against. Playing anyway restarts the media from zero,
+        // which ends, advances, and loops the whole book forever.
+        if (isFinite(audio.duration) && cue.start >= audio.duration) {
+          stopOnFailure(new Error(`Cue starts at ${cue.start}s, past the ${audio.duration}s recording`));
+          return false;
+        }
+        // Seeking into an unbuffered range can leave play() pending indefinitely on
+        // a hung range request, which would pin the player on its loading spinner.
+        await withTimeout(audio.play(), 'Narration audio did not start playing', NARRATION_LOAD_TIMEOUT_MS);
+        return true;
+      } catch (error) {
+        stopOnFailure(error);
+        return false;
       }
-      // Seeking into an unbuffered range can leave play() pending indefinitely on
-      // a hung range request, which would pin the player on its loading spinner.
-      await withTimeout(audio.play(), 'Narration audio did not start playing', NARRATION_LOAD_TIMEOUT_MS);
-    } catch (error) {
-      stopOnFailure(error);
-      return;
-    }
+    };
+
+    if (!isRunningOn && !(await seekAndPlay())) return;
     if (token !== playTokenRef.current) return;
     narrationFailuresRef.current = 0;
     setPlaybackError(null);
@@ -392,9 +426,9 @@ export function useAudioBook({
     consecutiveFailuresRef.current = 0;
     clearStartCursor();
     prefetch(step);
-  }, [acquireNarrationAudio, advanceAfter, clearStartCursor, detachAudio, discardNarrationAudio, prefetch, releaseNarrationAudio, updateStatus]);
+  }, [acquireNarrationAudio, advanceAfter, clearStartCursor, detachAudio, discardNarrationAudio, playThroughStep, prefetch, releaseNarrationAudio, updateStatus]);
 
-  const playStep = useCallback(async (step: PlayStep, isAuto: boolean) => {
+  const playStep = useCallback(async (step: PlayStep, isAuto: boolean, isPlayThrough = false) => {
     const units2 = unitsRef.current;
     if (step.index < 0 || step.index >= units2.length) return;
 
@@ -406,7 +440,7 @@ export function useAudioBook({
 
     const cue = cueForStep(step);
     if (cue) {
-      await playNarration(step, cue, token);
+      await playNarration(step, cue, { token, isPlayThrough });
       return;
     }
 
