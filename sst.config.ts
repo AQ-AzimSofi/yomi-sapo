@@ -47,6 +47,10 @@ export default $config({
       name: `${ssmPrefix}-SESSION_SECRET`,
       withDecryption: true,
     });
+    const glassesRelayToken = await aws.ssm.getParameter({
+      name: `${ssmPrefix}-GLASSES_RELAY_TOKEN`,
+      withDecryption: true,
+    });
 
     const dsqlClusterId = stage === "production" ? PRODUCTION_DSQL_CLUSTER_ID : "";
     const { dsqlServerAccess } = await import("./infra/dsqlServerAccess");
@@ -70,6 +74,33 @@ export default $config({
     // covers because these are not public artwork: /api/book-assets only serves
     // them to a signed-in reader, or to guests for the preview books.
     const bookImages = new sst.aws.Bucket("BookImages");
+
+    // The Even G2 glasses link: the reader sends the sentence it reads, and the
+    // glasses send taps and swipes back. One small DynamoDB item holds the state
+    // a long-running server would keep in memory (see lib/glasses/relay).
+    const glassesRelayState = new sst.aws.Dynamo("GlassesRelayState", {
+      fields: { pk: "string" },
+      primaryIndex: { hashKey: "pk" },
+    });
+    const glassesRelay = new sst.aws.ApiGatewayWebSocket("GlassesRelay", {
+      domain:
+        stage === "production"
+          ? { name: "relay.yomi-sapo.click", path: "ws" }
+          : undefined,
+    });
+    const glassesRelayHandler = {
+      handler: "lib/glasses/relay/handler.handler",
+      memory: "256 MB" as const,
+      link: [glassesRelayState, glassesRelay],
+      environment: {
+        GLASSES_RELAY_TOKEN: glassesRelayToken.value,
+        GLASSES_RELAY_TABLE: glassesRelayState.name,
+        GLASSES_RELAY_MANAGEMENT_ENDPOINT: glassesRelay.managementEndpoint,
+      },
+    };
+    glassesRelay.route("$connect", glassesRelayHandler);
+    glassesRelay.route("$disconnect", glassesRelayHandler);
+    glassesRelay.route("$default", glassesRelayHandler);
 
     const web = new sst.aws.Nextjs("YomiSapo", {
       openNextVersion: "3.4.1",
@@ -109,6 +140,7 @@ export default $config({
 
     return {
       url: web.url,
+      glassesRelayUrl: glassesRelay.url,
     };
   },
 });
