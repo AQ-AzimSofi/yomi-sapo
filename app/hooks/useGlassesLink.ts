@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { STORAGE_KEYS } from '@/lib/constants';
 import {
   glassesSocketUrl,
@@ -40,9 +40,19 @@ export function useGlassesLink({ isEnabled, units, index, contentMode, onCommand
     onCommandRef.current = onCommand;
   }, [onCommand]);
 
+  // Kept as the raw stored string so a Link or Unlink in another tab (storage event) reconnects this one.
+  const [storedLink, setStoredLink] = useState<string | null>(null);
+
+  useEffect(() => {
+    const readStoredLink = () => setStoredLink(localStorage.getItem(STORAGE_KEYS.GLASSES_LINK));
+    readStoredLink();
+    window.addEventListener('storage', readStoredLink);
+    return () => window.removeEventListener('storage', readStoredLink);
+  }, []);
+
   useEffect(() => {
     if (!isEnabled) return;
-    const link = parseStoredGlassesLink(localStorage.getItem(STORAGE_KEYS.GLASSES_LINK));
+    const link = parseStoredGlassesLink(storedLink);
     if (!link) return;
     const relay = connectGlassesRelay({
       url: glassesSocketUrl(link),
@@ -55,7 +65,7 @@ export function useGlassesLink({ isEnabled, units, index, contentMode, onCommand
       relay.close();
       relayRef.current = null;
     };
-  }, [isEnabled]);
+  }, [isEnabled, storedLink]);
 
   useEffect(() => {
     const lines = linesForReader(units, index, contentMode);
