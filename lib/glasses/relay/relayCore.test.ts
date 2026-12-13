@@ -10,7 +10,7 @@ const message = (connectionId: string, body: RelayClientMessage): RelayEvent => 
 
 // Applies events in order at the same moment and returns the final state and the last event's deliveries.
 function run(events: RelayEvent[], state: RelayState = EMPTY_RELAY_STATE, nowMs = NOW) {
-  return events.reduce((step, event) => applyRelayEvent(step.state, event, nowMs), { state, deliveries: [] as ReturnType<typeof applyRelayEvent>['deliveries'] });
+  return events.reduce((step, event) => applyRelayEvent(step.state, event, nowMs), { state, deliveries: [], closedConnectionIds: [] } as ReturnType<typeof applyRelayEvent>);
 }
 
 const READER_AND_GLASSES = [
@@ -94,4 +94,16 @@ describe('applyRelayEvent', () => {
     const before = run([...READER_AND_GLASSES]);
     expect(applyRelayEvent(before.state, { kind: 'disconnect', connectionId: 'ghost' }, NOW).state).toEqual(before.state);
   });
+
+  it('Test_applyRelayEvent_ExpiredConnectionIsListedForClosing', () => {
+    const before = run([...READER_AND_GLASSES]);
+    const step = applyRelayEvent(before.state, message('glasses', { type: 'keepalive' }), NOW + STALE_CONNECTION_MS + 1);
+    expect(step.closedConnectionIds).toEqual(['reader']);
+  });
+
+  it('Test_applyRelayEvent_LiveConnectionsAreNotClosed', () => {
+    const step = run([...READER_AND_GLASSES, message('reader', { type: 'keepalive' })]);
+    expect(step.closedConnectionIds).toEqual([]);
+  });
 });
+
