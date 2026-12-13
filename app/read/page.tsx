@@ -33,6 +33,7 @@ import {
 } from '@/lib/content/bookModel';
 import { copyTextForPages, copyTextWithRephraseForPages } from '@/lib/content/copyText';
 import { useAudioBook } from '@/app/hooks/useAudioBook';
+import { useMediaSession } from '@/app/hooks/useMediaSession';
 import { useNarration } from '@/app/hooks/useNarration';
 import { useReadAloud } from '@/app/hooks/useReadAloud';
 import { useOpenedOnce } from '@/app/hooks/useOpenedOnce';
@@ -327,6 +328,15 @@ function ReaderContent({
   });
 
   const { state: readAloud, toggle: toggleReadAloud, stop: stopReadAloud } = useReadAloud(audioSpeed);
+
+  useMediaSession({
+    title: book ? rubyRegistryKey(book).bookName : '',
+    isEnabled: audiobookEnabled && readAloud.status === 'idle',
+    status: audioStatus,
+    togglePlayPause,
+    next: audioNext,
+    previous: audioPrev,
+  });
 
   // Each item used to own its player, so leaving the page or the book silenced it.
   useEffect(() => {
