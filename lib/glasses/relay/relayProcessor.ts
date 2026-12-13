@@ -33,11 +33,20 @@ async function saveEvent(deps: RelayProcessorDeps, event: RelayEvent, attempt = 
   return saveEvent(deps, event, attempt + 1);
 }
 
+// The expired sockets are already out of the saved state, so a failed close is logged rather than failing the event:
+// its messages are sent either way, and the client still recovers when its socket finally drops.
+async function closeExpired(deliverer: RelayDeliverer, connectionIds: string[]): Promise<void> {
+  const outcomes = await Promise.allSettled(connectionIds.map((connectionId) => deliverer.close(connectionId)));
+  outcomes
+    .filter((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')
+    .forEach((outcome) => console.error('Could not close an expired relay socket', outcome.reason));
+}
+
 /** Applies one event under optimistic locking, sends its messages, and disconnects sockets that turn out to be gone. */
 export async function processRelayEvent(deps: RelayProcessorDeps, event: RelayEvent, goneRound = 1): Promise<void> {
   const { deliveries, closedConnectionIds } = await saveEvent(deps, event);
-  await Promise.all(closedConnectionIds.map((connectionId) => deps.deliverer.close(connectionId)));
   const results = await Promise.all(deliveries.map((delivery) => deps.deliverer.deliver(delivery.connectionId, delivery.message)));
+  await closeExpired(deps.deliverer, closedConnectionIds);
   const goneIds = [...new Set(deliveries.filter((_, index) => results[index] === 'gone').map((delivery) => delivery.connectionId))];
   if (goneIds.length === 0 || goneRound >= MAX_GONE_ROUNDS) return;
   for (const connectionId of goneIds) {
