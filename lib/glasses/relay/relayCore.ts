@@ -1,0 +1,116 @@
+/**
+ * The glasses relay's rules as a pure function of its stored state, so the Lambda handler only loads, applies and
+ * saves. The same rules as the even-audiobook relay: the glasses follow the reader that last sent lines, and their
+ * commands go to that reader.
+ */
+import type { GlassesLines } from '@/lib/glasses/glassesLink';
+import type { RelayClientMessage, RelayRole, RelayServerMessage } from './relayMessages';
+
+// Clients send a keepalive every 15 s; three missed ones mean the socket is gone even if API Gateway never said so.
+export const STALE_CONNECTION_MS = 45_000;
+
+export type RelayConnection = { role: RelayRole | null; lastSeenMs: number };
+
+export type RelayState = {
+  lines: GlassesLines | null;
+  followedPlayer: string | null;
+  // A null from another socket may be the followed reader back on a new socket; it is applied when the old one goes.
+  isClearPending: boolean;
+  connections: Readonly<Record<string, RelayConnection>>;
+};
+
+export type RelayEvent =
+  | { kind: 'connect'; connectionId: string }
+  | { kind: 'message'; connectionId: string; message: RelayClientMessage }
+  | { kind: 'disconnect'; connectionId: string };
+
+export type RelayDelivery = { connectionId: string; message: RelayServerMessage };
+
+export type RelayStep = { state: RelayState; deliveries: RelayDelivery[] };
+
+export const EMPTY_RELAY_STATE: RelayState = { lines: null, followedPlayer: null, isClearPending: false, connections: {} };
+
+const connectionIdsWithRole = (state: RelayState, role: RelayRole) =>
+  Object.entries(state.connections)
+    .filter(([, connection]) => connection.role === role)
+    .map(([connectionId]) => connectionId);
+
+const toRole = (state: RelayState, role: RelayRole, message: RelayServerMessage): RelayDelivery[] =>
+  connectionIdsWithRole(state, role).map((connectionId) => ({ connectionId, message }));
+
+const isFollowedPlayerGone = (state: RelayState) =>
+  !state.followedPlayer || state.connections[state.followedPlayer]?.role !== 'player';
+
+function clearLines(state: RelayState): RelayStep {
+  const cleared = { ...state, lines: null, isClearPending: false };
+  if (!state.lines) return { state: cleared, deliveries: [] };
+  return { state: cleared, deliveries: toRole(cleared, 'glasses', { type: 'lines', lines: null }) };
+}
+
+function withoutConnection(state: RelayState, connectionId: string): RelayState {
+  const connections = Object.fromEntries(Object.entries(state.connections).filter(([id]) => id !== connectionId));
+  return { ...state, connections };
+}
+
+function disconnect(state: RelayState, connectionId: string): RelayStep {
+  if (!state.connections[connectionId]) return { state, deliveries: [] };
+  const remaining = withoutConnection(state, connectionId);
+  const isFollowedClearPending = connectionId === state.followedPlayer && state.isClearPending;
+  return isFollowedClearPending ? clearLines(remaining) : { state: remaining, deliveries: [] };
+}
+
+// API Gateway's $disconnect is best effort, so a socket that stopped sending keepalives is dropped by whichever event comes next.
+function expireStale(state: RelayState, nowMs: number, exceptConnectionId: string): RelayStep {
+  const staleIds = Object.entries(state.connections)
+    .filter(([id, connection]) => id !== exceptConnectionId && nowMs - connection.lastSeenMs > STALE_CONNECTION_MS)
+    .map(([id]) => id);
+  return staleIds.reduce<RelayStep>((step, id) => {
+    const next = disconnect(step.state, id);
+    return { state: next.state, deliveries: [...step.deliveries, ...next.deliveries] };
+  }, { state, deliveries: [] });
+}
+
+function touch(state: RelayState, connectionId: string, nowMs: number): RelayState {
+  const role = state.connections[connectionId]?.role ?? null;
+  return { ...state, connections: { ...state.connections, [connectionId]: { role, lastSeenMs: nowMs } } };
+}
+
+function handleMessage(state: RelayState, connectionId: string, message: RelayClientMessage, nowMs: number): RelayStep {
+  if (message.type === 'hello') {
+    const connections = { ...state.connections, [connectionId]: { role: message.role, lastSeenMs: nowMs } };
+    return { state: { ...state, connections }, deliveries: [{ connectionId, message: { type: 'lines', lines: state.lines } }] };
+  }
+  if (message.type === 'lines') {
+    // An idle reader tab says lines: null on every connect; only the followed reader, or one returning after the
+    // followed reader went, may clear what the glasses show.
+    if (!message.lines) {
+      if (connectionId === state.followedPlayer || isFollowedPlayerGone(state)) return clearLines(state);
+      return { state: { ...state, isClearPending: true }, deliveries: [] };
+    }
+    const next = { ...state, lines: message.lines, followedPlayer: connectionId, isClearPending: false };
+    return { state: next, deliveries: toRole(next, 'glasses', { type: 'lines', lines: message.lines }) };
+  }
+  if (message.type === 'command') {
+    const command: RelayServerMessage = { type: 'command', action: message.action, issuedMs: nowMs };
+    // A followed reader that has gone (Safari reconnects on a new socket) falls back to every reader.
+    if (state.followedPlayer && !isFollowedPlayerGone(state)) {
+      return { state, deliveries: [{ connectionId: state.followedPlayer, message: command }] };
+    }
+    return { state, deliveries: toRole(state, 'player', command) };
+  }
+  return { state, deliveries: [] };
+}
+
+function handleEvent(state: RelayState, event: RelayEvent, nowMs: number): RelayStep {
+  if (event.kind === 'disconnect') return disconnect(state, event.connectionId);
+  const touched = touch(state, event.connectionId, nowMs);
+  if (event.kind === 'connect') return { state: touched, deliveries: [] };
+  return handleMessage(touched, event.connectionId, event.message, nowMs);
+}
+
+/** Applies one API Gateway event to the stored state and lists the messages to send. */
+export function applyRelayEvent(state: RelayState, event: RelayEvent, nowMs: number): RelayStep {
+  const expired = expireStale(state, nowMs, event.connectionId);
+  const handled = handleEvent(expired.state, event, nowMs);
+  return { state: handled.state, deliveries: [...expired.deliveries, ...handled.deliveries] };
+}
