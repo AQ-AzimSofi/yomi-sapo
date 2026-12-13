@@ -88,6 +88,10 @@ export default $config({
           ? { name: "relay.yomi-sapo.click", path: "ws" }
           : undefined,
     });
+    // The glasses app is packed with this address, so production keeps it stable
+    // (and the /ws path the even-audiobook relay also uses) across redeploys.
+    const glassesRelayUrl =
+      stage === "production" ? "wss://relay.yomi-sapo.click/ws" : glassesRelay.url;
     const glassesRelayHandler = {
       handler: "lib/glasses/relay/handler.handler",
       memory: "256 MB" as const,
@@ -117,6 +121,8 @@ export default $config({
         GOOGLE_TRANSLATE_API_KEY: googleTranslateApiKey.value,
         GOOGLE_TTS_API_KEY: googleTtsApiKey.value,
         SESSION_SECRET: sessionSecret.value,
+        GLASSES_RELAY_URL: glassesRelayUrl,
+        GLASSES_RELAY_TOKEN: glassesRelayToken.value,
         ...dsqlAccess?.environment,
       },
       ...(dsqlAccess ? { permissions: dsqlAccess.permissions } : {}),
@@ -140,7 +146,7 @@ export default $config({
 
     return {
       url: web.url,
-      glassesRelayUrl: glassesRelay.url,
+      glassesRelayUrl,
     };
   },
 });
