@@ -19,7 +19,8 @@ interface GlassesRelayOptions {
 }
 
 export interface GlassesRelay {
-  sendLines: (lines: GlassesLines) => void;
+  // null tells the glasses the reader stopped.
+  sendLines: (lines: GlassesLines | null) => void;
   close: () => void;
 }
 
@@ -41,14 +42,31 @@ export function connectGlassesRelay({
     isClosed: false,
   };
 
-  const sendLines = (lines: GlassesLines) => {
+  const sendLines = (lines: GlassesLines | null) => {
     if (connection.socket?.readyState !== OPEN) return;
     connection.socket.send(JSON.stringify({ type: 'lines', lines }));
   };
 
-  const connect = () => {
-    const socket = createSocket(url);
+  const scheduleRetry = () => {
+    if (connection.isClosed) return;
+    connection.retryTimer = setTimeout(connect, connection.retryMs);
+    connection.retryMs = Math.min(connection.retryMs * 2, MAX_RETRY_MS);
+  };
+
+  // A constructor error (bad address, blocked by the browser) is retried like a dropped connection,
+  // so it never escapes into React or a timer as an uncaught error.
+  const openSocket = (): RelaySocket | null => {
+    try {
+      return createSocket(url);
+    } catch {
+      return null;
+    }
+  };
+
+  function connect() {
+    const socket = openSocket();
     connection.socket = socket;
+    if (!socket) return scheduleRetry();
     socket.addEventListener('open', () => {
       connection.retryMs = FIRST_RETRY_MS;
       socket.send(JSON.stringify({ type: 'hello', role: 'player' }));
@@ -59,12 +77,8 @@ export function connectGlassesRelay({
       const command = parseRelayCommand(String(event.data));
       if (command) onCommand(command);
     });
-    socket.addEventListener('close', () => {
-      if (connection.isClosed) return;
-      connection.retryTimer = setTimeout(connect, connection.retryMs);
-      connection.retryMs = Math.min(connection.retryMs * 2, MAX_RETRY_MS);
-    });
-  };
+    socket.addEventListener('close', scheduleRetry);
+  }
 
   connect();
 
