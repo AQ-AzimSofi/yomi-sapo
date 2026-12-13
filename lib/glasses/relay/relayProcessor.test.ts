@@ -97,5 +97,16 @@ describe('processRelayEvent', () => {
     await processRelayEvent({ store, deliverer: failingClose, nowMs: () => later }, { kind: 'message', connectionId: 'glasses', message: { type: 'hello', role: 'glasses' } });
     expect(sent).toEqual([{ connectionId: 'glasses', message: { type: 'lines', lines: null } }]);
   });
+
+  it('Test_processRelayEvent_AFailedDeliveryStillClosesExpiredSockets', async () => {
+    const { store } = memoryStore();
+    await seed(store);
+    const { deliverer, closed } = recorder();
+    const failingDeliver = { ...deliverer, deliver: async () => Promise.reject(new Error('throttled')) };
+    const later = NOW + STALE_CONNECTION_MS + 1;
+    const hello = processRelayEvent({ store, deliverer: failingDeliver, nowMs: () => later }, { kind: 'message', connectionId: 'glasses', message: { type: 'hello', role: 'glasses' } });
+    await expect(hello).rejects.toThrow('throttled');
+    expect(closed).toEqual(['reader']);
+  });
 });
 

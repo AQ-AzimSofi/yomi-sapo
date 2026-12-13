@@ -1,5 +1,5 @@
 import { applyRelayEvent } from './relayCore';
-import type { RelayEvent, RelayState, RelayStep } from './relayCore';
+import type { RelayDelivery, RelayEvent, RelayState, RelayStep } from './relayCore';
 import type { RelayServerMessage } from './relayMessages';
 
 export type StoredRelayState = { state: RelayState; version: number };
@@ -33,8 +33,8 @@ async function saveEvent(deps: RelayProcessorDeps, event: RelayEvent, attempt = 
   return saveEvent(deps, event, attempt + 1);
 }
 
-// The expired sockets are already out of the saved state, so a failed close is logged rather than failing the event:
-// its messages are sent either way, and the client still recovers when its socket finally drops.
+// The expired sockets are already out of the saved state, so they are closed even when a delivery fails, and a failed
+// close is logged rather than failing the event; the client still recovers when its socket finally drops.
 async function closeExpired(deliverer: RelayDeliverer, connectionIds: string[]): Promise<void> {
   const outcomes = await Promise.allSettled(connectionIds.map((connectionId) => deliverer.close(connectionId)));
   outcomes
@@ -42,11 +42,13 @@ async function closeExpired(deliverer: RelayDeliverer, connectionIds: string[]):
     .forEach((outcome) => console.error('Could not close an expired relay socket', outcome.reason));
 }
 
+const deliverAll = (deliverer: RelayDeliverer, deliveries: RelayDelivery[]) =>
+  Promise.all(deliveries.map((delivery) => deliverer.deliver(delivery.connectionId, delivery.message)));
+
 /** Applies one event under optimistic locking, sends its messages, and disconnects sockets that turn out to be gone. */
 export async function processRelayEvent(deps: RelayProcessorDeps, event: RelayEvent, goneRound = 1): Promise<void> {
   const { deliveries, closedConnectionIds } = await saveEvent(deps, event);
-  const results = await Promise.all(deliveries.map((delivery) => deps.deliverer.deliver(delivery.connectionId, delivery.message)));
-  await closeExpired(deps.deliverer, closedConnectionIds);
+  const results = await deliverAll(deps.deliverer, deliveries).finally(() => closeExpired(deps.deliverer, closedConnectionIds));
   const goneIds = [...new Set(deliveries.filter((_, index) => results[index] === 'gone').map((delivery) => delivery.connectionId))];
   if (goneIds.length === 0 || goneRound >= MAX_GONE_ROUNDS) return;
   for (const connectionId of goneIds) {
