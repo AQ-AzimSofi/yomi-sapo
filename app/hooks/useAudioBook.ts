@@ -472,6 +472,8 @@ export function useAudioBook({
     if (step.index < 0 || step.index >= units2.length) return;
 
     const token = ++playTokenRef.current;
+    // A skip while paused ends the hold now, so a TTS fetch that fails cannot leave silence looping.
+    releaseHold();
     isAutoRef.current = isAuto;
     phaseRef.current = step.part;
     updateIndex(step.index);
@@ -541,7 +543,7 @@ export function useAudioBook({
     consecutiveFailuresRef.current = 0;
     clearStartCursor();
     prefetch(step);
-  }, [advanceAfter, clearStartCursor, cueForStep, detachAudio, playNarration, prefetch, skipOrEndOnFailure, updateIndex, updateStatus]);
+  }, [advanceAfter, clearStartCursor, cueForStep, detachAudio, playNarration, prefetch, releaseHold, skipOrEndOnFailure, updateIndex, updateStatus]);
 
   useEffect(() => { playStepRef.current = playStep; }, [playStep]);
 
