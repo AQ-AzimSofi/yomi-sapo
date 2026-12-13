@@ -137,6 +137,9 @@ export function useAudioBook({
   const statusRef = useRef<AudioBookStatus>('idle');
 
   const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
+  // One element plays every TTS clip: on a locked iPhone, iOS refuses to start a new
+  // element after the previous one ends, but lets the same element play its next clip.
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const narrationUrlRef = useRef<string | null>(null);
   const narrationFailuresRef = useRef(0);
   const narrationDisabledRef = useRef(false);
@@ -242,10 +245,18 @@ export function useAudioBook({
     audio.onerror = null;
     audio.ontimeupdate = null;
     audio.pause();
-    // The narration element is shared by every unit, so clearing its src here
-    // would re-download the whole recording on each sentence.
-    if (audio !== narrationAudioRef.current) audio.src = '';
+    // Both elements are reused for the next unit: clearing the narration src would
+    // re-download the recording, and clearing the TTS one would end the iOS session.
     audioRef.current = null;
+  }, []);
+
+  // A stopped reader must leave no clip loaded for the lock screen to replay.
+  const emptyTtsAudio = useCallback(() => {
+    const audio = ttsAudioRef.current;
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
   }, []);
 
   const acquireNarrationAudio = useCallback((audioUrl: string) => {
@@ -474,8 +485,11 @@ export function useAudioBook({
     }
 
     detachAudio();
-    const audio = new Audio(`data:audio/mp3;base64,${audioBase64}`);
+    const audio = ttsAudioRef.current ?? new Audio();
+    ttsAudioRef.current = audio;
+    audio.src = `data:audio/mp3;base64,${audioBase64}`;
     // Speed is applied client-side via playbackRate, so one cached clip serves every speed and changes are instant.
+    // It is set after src, because loading a new source resets it to the default.
     audio.preservesPitch = true;
     audio.playbackRate = speedRef.current;
     audio.onended = () => advanceAfter(token);
@@ -537,13 +551,14 @@ export function useAudioBook({
   const stop = useCallback(() => {
     playTokenRef.current++;
     detachAudio();
+    emptyTtsAudio();
     isAutoRef.current = false;
     phaseRef.current = 'main';
     updateIndex(-1);
     clearStartCursor();
     setPlaybackError(null);
     updateStatus('idle');
-  }, [clearStartCursor, detachAudio, updateIndex, updateStatus]);
+  }, [clearStartCursor, detachAudio, emptyTtsAudio, updateIndex, updateStatus]);
 
   const togglePlayPause = useCallback(() => {
     if (statusRef.current === 'loading') return;
@@ -602,6 +617,7 @@ export function useAudioBook({
     unitsRef.current = units;
     playTokenRef.current++;
     detachAudio();
+    emptyTtsAudio();
     isAutoRef.current = false;
     phaseRef.current = 'main';
     indexRef.current = -1;
@@ -611,15 +627,17 @@ export function useAudioBook({
     setCursor(-1);
     setPlaybackError(null);
     setStatus('idle');
-  }, [units, detachAudio]);
+  }, [units, detachAudio, emptyTtsAudio]);
 
   useEffect(() => {
     return () => {
       playTokenRef.current++;
       detachAudio();
       releaseNarrationAudio();
+      emptyTtsAudio();
+      ttsAudioRef.current = null;
     };
-  }, [detachAudio, releaseNarrationAudio]);
+  }, [detachAudio, emptyTtsAudio, releaseNarrationAudio]);
 
   return {
     status,
