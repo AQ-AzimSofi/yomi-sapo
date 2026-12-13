@@ -342,6 +342,8 @@ function ReaderContent({
 
   const runGlassesCommand = useCallback(
     (command: GlassesCommand) => {
+      // A stopped reader is not what the glasses show, so a tap there must not start it.
+      if (audioIndex < 0) return;
       const actions: Record<GlassesCommand, () => void> = {
         toggle: togglePlayPause,
         previousLine: audioPrev,
@@ -350,7 +352,7 @@ function ReaderContent({
       };
       actions[command]();
     },
-    [togglePlayPause, audioPrev, audioNext, audioReplay]
+    [audioIndex, togglePlayPause, audioPrev, audioNext, audioReplay]
   );
 
   useGlassesLink({
