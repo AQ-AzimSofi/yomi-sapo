@@ -253,7 +253,11 @@ export function useAudioBook({
     if (!held) return null;
     clearTimeout(holdTimerRef.current);
     heldAudioRef.current = null;
-    if (audioRef.current) restoreHeldAudio(audioRef.current, held);
+    const audio = audioRef.current;
+    if (!audio) return held;
+    restoreHeldAudio(audio, held);
+    // The speed may have changed while paused; setSpeed only reached the silent loop.
+    audio.playbackRate = speedRef.current;
     return held;
   }, []);
 
