@@ -105,5 +105,32 @@ describe('applyRelayEvent', () => {
     const step = run([...READER_AND_GLASSES, message('reader', { type: 'keepalive' })]);
     expect(step.closedConnectionIds).toEqual([]);
   });
+
+  it('Test_applyRelayEvent_DropsAnOlderLinesMessageFromTheFollowedReader', () => {
+    const later = { previous: 'b', current: 'c', next: 'd' };
+    const step = run([...READER_AND_GLASSES, message('reader', { type: 'lines', lines: later, seq: 2 }), message('reader', { type: 'lines', lines: LINES, seq: 1 })]);
+    expect(step.state.lines).toEqual(later);
+    expect(step.deliveries).toEqual([]);
+  });
+
+  it('Test_applyRelayEvent_DropsAnOlderClearFromTheFollowedReader', () => {
+    const step = run([...READER_AND_GLASSES, message('reader', { type: 'lines', lines: LINES, seq: 2 }), message('reader', { type: 'lines', lines: null, seq: 1 })]);
+    expect(step.state.lines).toEqual(LINES);
+  });
+
+  it('Test_applyRelayEvent_ANewSocketStartsItsOwnCount', () => {
+    const step = run([
+      ...READER_AND_GLASSES,
+      message('reader', { type: 'lines', lines: LINES, seq: 9 }),
+      message('reconnected', { type: 'hello', role: 'player' }),
+      message('reconnected', { type: 'lines', lines: { ...LINES, current: 'new' }, seq: 1 }),
+    ]);
+    expect(step.state.lines?.current).toBe('new');
+  });
+
+  it('Test_applyRelayEvent_LinesWithoutSeqAreNeverDropped', () => {
+    const step = run([...READER_AND_GLASSES, message('reader', { type: 'lines', lines: LINES, seq: 5 }), message('reader', { type: 'lines', lines: { ...LINES, current: 'x' } })]);
+    expect(step.state.lines?.current).toBe('x');
+  });
 });
 

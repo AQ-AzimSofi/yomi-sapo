@@ -16,6 +16,8 @@ export type RelayState = {
   followedPlayer: string | null;
   // A null from another socket may be the followed reader back on a new socket; it is applied when the old one goes.
   isClearPending: boolean;
+  // The seq of the followed reader's last lines message, when it sent one.
+  linesSeq: number | null;
   connections: Readonly<Record<string, RelayConnection>>;
 };
 
@@ -30,7 +32,7 @@ export type RelayDelivery = { connectionId: string; message: RelayServerMessage 
 // instead of carrying on unrecognised on a socket the relay no longer knows.
 export type RelayStep = { state: RelayState; deliveries: RelayDelivery[]; closedConnectionIds: string[] };
 
-export const EMPTY_RELAY_STATE: RelayState = { lines: null, followedPlayer: null, isClearPending: false, connections: {} };
+export const EMPTY_RELAY_STATE: RelayState = { lines: null, followedPlayer: null, isClearPending: false, linesSeq: null, connections: {} };
 
 const connectionIdsWithRole = (state: RelayState, role: RelayRole) =>
   Object.entries(state.connections)
@@ -94,14 +96,22 @@ function clearLinesFrom(state: RelayState, connectionId: string): RelayStep {
   return unchanged({ ...state, isClearPending: true });
 }
 
+// Only the followed reader's own messages are ordered: a new socket (a reconnect, another tab) starts its own count.
+function isOutOfOrder(state: RelayState, connectionId: string, seq: number | undefined): boolean {
+  if (connectionId !== state.followedPlayer || seq === undefined || state.linesSeq === null) return false;
+  return seq <= state.linesSeq;
+}
+
 const MESSAGE_HANDLERS: MessageHandlers = {
   hello: (state, { connectionId, message }, nowMs) => {
     const connections = { ...state.connections, [connectionId]: { role: message.role, lastSeenMs: nowMs } };
     return { state: { ...state, connections }, deliveries: [{ connectionId, message: { type: 'lines', lines: state.lines } }], closedConnectionIds: [] };
   },
   lines: (state, { connectionId, message }) => {
-    if (!message.lines) return clearLinesFrom(state, connectionId);
-    const next = { ...state, lines: message.lines, followedPlayer: connectionId, isClearPending: false };
+    if (isOutOfOrder(state, connectionId, message.seq)) return unchanged(state);
+    const linesSeq = message.seq ?? null;
+    if (!message.lines) return clearLinesFrom({ ...state, linesSeq: connectionId === state.followedPlayer ? linesSeq : state.linesSeq }, connectionId);
+    const next = { ...state, lines: message.lines, followedPlayer: connectionId, isClearPending: false, linesSeq };
     return { state: next, deliveries: toRole(next, 'glasses', { type: 'lines', lines: message.lines }), closedConnectionIds: [] };
   },
   command: (state, { message }, nowMs) => {
