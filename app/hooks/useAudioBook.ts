@@ -381,8 +381,10 @@ export function useAudioBook({
     // that stops firing in a background tab, which is a normal way to listen.
     audio.ontimeupdate = () => {
       if (audio.currentTime < cue.end) return;
-      // pause() fires one last timeupdate, which must not carry playback on.
-      if (statusRef.current !== 'playing') return;
+      // pause() fires one last timeupdate, which must not carry playback on. The
+      // element is checked rather than the status, since a media key can play it
+      // without going through the reader.
+      if (audio.paused) return;
       audio.ontimeupdate = null;
       const next = playThroughStep(audio.currentTime, token);
       if (next) {
