@@ -472,8 +472,6 @@ export function useAudioBook({
     if (step.index < 0 || step.index >= units2.length) return;
 
     const token = ++playTokenRef.current;
-    // A skip while paused ends the hold now, so a TTS fetch that fails cannot leave silence looping.
-    releaseHold();
     isAutoRef.current = isAuto;
     phaseRef.current = step.part;
     updateIndex(step.index);
@@ -501,11 +499,15 @@ export function useAudioBook({
       if (token !== playTokenRef.current) return;
       console.error('Audiobook TTS fetch failed:', error);
       setPlaybackError('Speech synthesis failed');
+      // A skip while paused keeps the silent hold through the fetch so the locked page stays awake;
+      // a failed fetch has nothing to play next, so the hold ends here.
+      releaseHold();
       skipOrEndOnFailure(token);
       return;
     }
     if (token !== playTokenRef.current) return;
     if (!audioBase64) {
+      releaseHold();
       advanceAfter(token);
       return;
     }
