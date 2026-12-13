@@ -22,6 +22,7 @@ const EXPECTED_POLICIES: Record<string, AccessPolicy> = {
   'db-sync GET': 'owner',
   'db-sync POST': 'owner',
   'explain-sentence POST': 'viewer',
+  'glasses-relay GET': 'owner',
   'health GET': 'public', // uptime check
   'init-db GET': 'viewer',
   'library-progress GET': 'viewer',

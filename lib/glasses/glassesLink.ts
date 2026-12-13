@@ -1,7 +1,7 @@
 /**
- * The reader's side of the Even G2 glasses link. The relay runs on the user's own
- * computer (the even-audiobook project); the reader sends it the sentence being read
- * and receives the glasses' taps and swipes as commands.
+ * The reader's side of the Even G2 glasses link. The relay is yomi-sapo's own
+ * (lib/glasses/relay, on API Gateway) or the even-audiobook relay on the user's computer;
+ * the reader sends it the sentence being read and receives the glasses' taps and swipes as commands.
  */
 import type { PlayableUnit } from '@/lib/types';
 import { cleanTextForTTS } from '@/lib/utils/ttsTextCleaner';
@@ -35,15 +35,19 @@ export function parseGlassesLinkFragment(hash: string): GlassesLinkConfig | null
   return { relayUrl, token };
 }
 
+/** A link config from storage or the API, or null for anything else. */
+export function toGlassesLinkConfig(value: unknown): GlassesLinkConfig | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { relayUrl, token } = value as Record<string, unknown>;
+  if (typeof relayUrl !== 'string' || typeof token !== 'string' || !token || !isRelayUrl(relayUrl)) return null;
+  return { relayUrl, token };
+}
+
 /** Reads a config saved by the link page; anything else in storage counts as no link. */
 export function parseStoredGlassesLink(stored: string | null): GlassesLinkConfig | null {
   if (!stored) return null;
   try {
-    const value: unknown = JSON.parse(stored);
-    if (typeof value !== 'object' || value === null) return null;
-    const { relayUrl, token } = value as Record<string, unknown>;
-    if (typeof relayUrl !== 'string' || typeof token !== 'string' || !token || !isRelayUrl(relayUrl)) return null;
-    return { relayUrl, token };
+    return toGlassesLinkConfig(JSON.parse(stored));
   } catch {
     return null;
   }

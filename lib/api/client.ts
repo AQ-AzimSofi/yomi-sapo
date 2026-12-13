@@ -9,6 +9,7 @@ import { isRecord } from '@/lib/utils/typeGuards';
 import { bookAssetPath } from '@/lib/utils/bookAssetPath';
 import { readBookTextThroughCache } from '@/lib/bookTextCache';
 import type { BookRef } from '@/lib/books/bookRef';
+import { toGlassesLinkConfig, type GlassesLinkConfig } from '@/lib/glasses/glassesLink';
 import type { BookMetadata, NarrationManifest } from '@/lib/types';
 import type {
   ApiErrorResponse,
@@ -221,6 +222,13 @@ export async function fetchNarration(book: BookRef, signal?: AbortSignal): Promi
   // An edge or proxy can answer with an HTML body and a perfectly ok status.
   if (!response.headers.get('content-type')?.includes('json')) return null;
   return response.json();
+}
+
+/** yomi-sapo's own glasses relay; throws when it is not deployed or the answer is not a usable link. */
+export async function fetchGlassesRelayLink(): Promise<GlassesLinkConfig> {
+  const link = toGlassesLinkConfig(await request<unknown>(API_ROUTES.GLASSES_RELAY, { cache: 'no-store' }));
+  if (!link) throw new Error('The glasses relay answered with an unusable link');
+  return link;
 }
 
 export async function explainSentence(explanation: ExplanationRequest): Promise<ExplanationResponse> {
