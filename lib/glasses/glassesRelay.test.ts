@@ -76,6 +76,29 @@ describe('connectGlassesRelay', () => {
     expect(sockets).toHaveLength(2);
   });
 
+  it('Test_connectGlassesRelay_RetriesWhenTheSocketCannotBeCreated', () => {
+    vi.useFakeTimers();
+    const attempts: string[] = [];
+    connectGlassesRelay({
+      url: 'wss://relay.example/ws',
+      getLines: () => null,
+      onCommand: vi.fn(),
+      createSocket: (url) => {
+        attempts.push(url);
+        throw new Error('SecurityError');
+      },
+    });
+    vi.advanceTimersByTime(1_000);
+    expect(attempts).toHaveLength(2);
+  });
+
+  it('Test_connectGlassesRelay_SendsNullLinesWhenTheReaderStops', () => {
+    const { relay, sockets } = connectWithFakes(() => null);
+    sockets[0].emit('open');
+    relay.sendLines(null);
+    expect(sockets[0].sent.at(-1)).toEqual({ type: 'lines', lines: null });
+  });
+
   it('Test_connectGlassesRelay_StopsReconnectingOnceClosed', () => {
     vi.useFakeTimers();
     const { relay, sockets } = connectWithFakes();

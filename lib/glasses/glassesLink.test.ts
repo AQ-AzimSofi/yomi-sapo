@@ -19,6 +19,10 @@ describe('parseGlassesLinkFragment', () => {
     expect(parseGlassesLinkFragment('#relay=https%3A%2F%2Frelay.example&token=secret')).toBeNull();
   });
 
+  it('Test_parseGlassesLinkFragment_RejectsAPlainWsAddress', () => {
+    expect(parseGlassesLinkFragment('#relay=ws%3A%2F%2F100.64.0.1%2Fws&token=secret')).toBeNull();
+  });
+
   it('Test_parseGlassesLinkFragment_RejectsAMissingToken', () => {
     expect(parseGlassesLinkFragment('#relay=wss%3A%2F%2Frelay.example%2Fws')).toBeNull();
   });
@@ -47,11 +51,18 @@ describe('glassesSocketUrl', () => {
 describe('linesAround', () => {
   it('Test_linesAround_GivesTheSentenceAndItsNeighboursWithoutFurigana', () => {
     const units = [unit(0, '一つ目。'), unit(1, '<ruby>漢字<rt>かんじ</rt></ruby>の文。'), unit(2, '三つ目。')];
-    expect(linesAround(units, 1)).toEqual({ previous: '一つ目。', current: '漢字の文。', next: '三つ目。' });
+    expect(linesAround(units, 1, 'main')).toEqual({ previous: '一つ目。', current: '漢字の文。', next: '三つ目。' });
   });
 
   it('Test_linesAround_LeavesMissingNeighboursEmpty', () => {
-    expect(linesAround([unit(0, '一つ目。')], 0)).toEqual({ previous: '', current: '一つ目。', next: '' });
+    expect(linesAround([unit(0, '一つ目。')], 0, 'main')).toEqual({ previous: '', current: '一つ目。', next: '' });
+  });
+});
+
+describe('linesAround with the rephrase', () => {
+  it('Test_linesAround_SubPart_ShowsTheRephraseAndFallsBackToMain', () => {
+    const units = [{ globalIndex: 0, main: '原文。', sub: '言い換え。' }, { globalIndex: 1, main: '二つ目。', sub: null }];
+    expect(linesAround(units, 0, 'sub')).toEqual({ previous: '', current: '言い換え。', next: '二つ目。' });
   });
 });
 
