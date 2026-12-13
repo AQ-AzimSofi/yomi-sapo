@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bindMediaSession, type MediaSessionLike, type MediaSessionStatus } from './mediaSession';
+import { bindMediaSession, playbackStateFor, type MediaSessionLike, type MediaSessionStatus } from './mediaSession';
 
 function fakeSession() {
   const handlers = new Map<MediaSessionAction, MediaSessionActionHandler | null>();
@@ -13,7 +13,7 @@ function fakeSession() {
 
 function bindWith(status: MediaSessionStatus) {
   const fake = fakeSession();
-  const controls = { status, togglePlayPause: vi.fn(), next: vi.fn(), previous: vi.fn() };
+  const controls = { getStatus: () => status, togglePlayPause: vi.fn(), next: vi.fn(), previous: vi.fn() };
   const unbind = bindMediaSession(fake.session, controls);
   return { ...fake, controls, unbind };
 }
@@ -51,15 +51,40 @@ describe('bindMediaSession', () => {
     expect(controls.previous).toHaveBeenCalledTimes(1);
   });
 
-  it('Test_bindMediaSession_ReportsThePlaybackState', () => {
-    expect(bindWith('playing').session.playbackState).toBe('playing');
-    expect(bindWith('paused').session.playbackState).toBe('paused');
-    expect(bindWith('loading').session.playbackState).toBe('none');
+  it('Test_bindMediaSession_ReadsTheStatusAtEachPress', () => {
+    const fake = fakeSession();
+    const state = { status: 'paused' as MediaSessionStatus };
+    const controls = { getStatus: () => state.status, togglePlayPause: vi.fn(), next: vi.fn(), previous: vi.fn() };
+    bindMediaSession(fake.session, controls);
+    state.status = 'playing';
+    fake.press('play');
+    expect(controls.togglePlayPause).not.toHaveBeenCalled();
+  });
+
+  it('Test_bindMediaSession_UnbindResetsThePlaybackState', () => {
+    const { session, unbind } = bindWith('playing');
+    session.playbackState = 'playing';
+    unbind();
+    expect(session.playbackState).toBe('none');
   });
 
   it('Test_bindMediaSession_UnbindClearsEveryHandler', () => {
     const { handlers, unbind } = bindWith('playing');
     unbind();
     expect([...handlers.values()].every((handler) => handler === null)).toBe(true);
+  });
+});
+
+describe('playbackStateFor', () => {
+  it('Test_playbackStateFor_KeepsShowingPlayingBetweenSentences', () => {
+    expect(playbackStateFor('loading')).toBe('playing');
+  });
+
+  it('Test_playbackStateFor_MapsIdleToNone', () => {
+    expect(playbackStateFor('idle')).toBe('none');
+  });
+
+  it('Test_playbackStateFor_MapsPaused', () => {
+    expect(playbackStateFor('paused')).toBe('paused');
   });
 });
