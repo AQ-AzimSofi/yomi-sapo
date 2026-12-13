@@ -137,6 +137,9 @@ export function useAudioBook({
   const statusRef = useRef<AudioBookStatus>('idle');
 
   const narrationAudioRef = useRef<HTMLAudioElement | null>(null);
+  // One element plays every TTS clip: on a locked iPhone, iOS refuses to start a new
+  // element after the previous one ends, but lets the same element play its next clip.
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
   const narrationUrlRef = useRef<string | null>(null);
   const narrationFailuresRef = useRef(0);
   const narrationDisabledRef = useRef(false);
@@ -242,9 +245,8 @@ export function useAudioBook({
     audio.onerror = null;
     audio.ontimeupdate = null;
     audio.pause();
-    // The narration element is shared by every unit, so clearing its src here
-    // would re-download the whole recording on each sentence.
-    if (audio !== narrationAudioRef.current) audio.src = '';
+    // Both elements are reused for the next unit: clearing the narration src would
+    // re-download the recording, and clearing the TTS one would end the iOS session.
     audioRef.current = null;
   }, []);
 
@@ -474,8 +476,11 @@ export function useAudioBook({
     }
 
     detachAudio();
-    const audio = new Audio(`data:audio/mp3;base64,${audioBase64}`);
+    const audio = ttsAudioRef.current ?? new Audio();
+    ttsAudioRef.current = audio;
+    audio.src = `data:audio/mp3;base64,${audioBase64}`;
     // Speed is applied client-side via playbackRate, so one cached clip serves every speed and changes are instant.
+    // It is set after src, because loading a new source resets it to the default.
     audio.preservesPitch = true;
     audio.playbackRate = speedRef.current;
     audio.onended = () => advanceAfter(token);
@@ -618,6 +623,9 @@ export function useAudioBook({
       playTokenRef.current++;
       detachAudio();
       releaseNarrationAudio();
+      ttsAudioRef.current?.pause();
+      ttsAudioRef.current?.removeAttribute('src');
+      ttsAudioRef.current = null;
     };
   }, [detachAudio, releaseNarrationAudio]);
 
