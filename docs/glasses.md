@@ -16,7 +16,7 @@ reader (useGlassesLink)  --hello / lines / keepalive-->  relay  --lines-->     g
 | `app/glasses-link/page.tsx` | Pairing page. "Use the yomi-sapo relay" fetches `/api/glasses-relay` (owner only); a `?relay=&token=` link from the PC relay's `/pair` page works too |
 | `lib/glasses/glassesLink.ts` | Stored link (localStorage), socket URL, `linesAround` (furigana stripped) |
 | `lib/glasses/glassesRelay.ts` | Reconnecting WebSocket client: hello on open, rising `seq` on every `lines`, keepalive every 15 s |
-| `app/hooks/useGlassesLink.ts` | Sends lines for the unit being read (null when stopped); maps commands: toggle, previous, next, replay |
+| `app/hooks/useGlassesLink.ts` | Sends lines for the unit being read (null when stopped); maps commands `toggle`, `previousLine`, `nextLine`, `replayLine` |
 
 In "both" content mode the glasses show the original sentence; only "sub" mode shows the rephrase.
 
@@ -43,6 +43,6 @@ Check the live relay: connect a reader and a glasses socket with the token and e
 ## Locked iPhone
 
 - Recordings play straight through one `<audio>` (`lib/audio/narrationHandoff.ts`); TTS reuses one element.
-- While paused, `lib/audio/silentHold.ts` loops silence on the same element for up to 30 minutes, so iOS does
+- While paused, `lib/audio/silentHold.ts` loops silence on the same element, for up to 30 minutes (`MAX_SILENT_HOLD_MS` in `app/hooks/useAudioBook.ts`), so iOS does
   not freeze the page and a glasses tap can resume.
 - Lock-screen and AirPods controls: `lib/audio/mediaSession.ts`, `app/hooks/useMediaSession.ts`.
