@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_RELAY_STATE, STALE_CONNECTION_MS } from './relayCore';
 import type { RelayState } from './relayCore';
 import type { RelayServerMessage } from './relayMessages';
@@ -85,6 +85,17 @@ describe('processRelayEvent', () => {
     const { deliverer, closed } = recorder();
     await processRelayEvent({ store, deliverer, nowMs: () => NOW + STALE_CONNECTION_MS + 1 }, { kind: 'message', connectionId: 'glasses', message: { type: 'keepalive' } });
     expect(closed).toEqual(['reader']);
+  });
+
+  it('Test_processRelayEvent_AFailedCloseStillSendsTheMessages', async () => {
+    const { store } = memoryStore();
+    await seed(store);
+    const { deliverer, sent } = recorder();
+    const failingClose = { ...deliverer, close: async () => Promise.reject(new Error('throttled')) };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const later = NOW + STALE_CONNECTION_MS + 1;
+    await processRelayEvent({ store, deliverer: failingClose, nowMs: () => later }, { kind: 'message', connectionId: 'glasses', message: { type: 'hello', role: 'glasses' } });
+    expect(sent).toEqual([{ connectionId: 'glasses', message: { type: 'lines', lines: null } }]);
   });
 });
 
