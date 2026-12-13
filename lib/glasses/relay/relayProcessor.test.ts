@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_RELAY_STATE } from './relayCore';
+import { EMPTY_RELAY_STATE, STALE_CONNECTION_MS } from './relayCore';
 import type { RelayState } from './relayCore';
 import type { RelayServerMessage } from './relayMessages';
 import { processRelayEvent } from './relayProcessor';
@@ -29,14 +29,18 @@ function memoryStore(conflicts = 0) {
 
 function recorder(goneIds: string[] = []) {
   const sent: { connectionId: string; message: RelayServerMessage }[] = [];
+  const closed: string[] = [];
   const deliverer = {
     deliver: async (connectionId: string, message: RelayServerMessage): Promise<DeliveryResult> => {
       if (goneIds.includes(connectionId)) return 'gone';
       sent.push({ connectionId, message });
       return 'sent';
     },
+    close: async (connectionId: string) => {
+      closed.push(connectionId);
+    },
   };
-  return { deliverer, sent };
+  return { deliverer, sent, closed };
 }
 
 async function seed(store: RelayStateStore, deliverer = recorder().deliverer) {
@@ -74,4 +78,13 @@ describe('processRelayEvent', () => {
     await processRelayEvent({ store, deliverer, nowMs: () => NOW }, { kind: 'message', connectionId: 'reader', message: { type: 'lines', lines: LINES } });
     expect(Object.keys(stored.state.connections)).toEqual(['reader']);
   });
+
+  it('Test_processRelayEvent_ClosesAnExpiredSocket', async () => {
+    const { store } = memoryStore();
+    await seed(store);
+    const { deliverer, closed } = recorder();
+    await processRelayEvent({ store, deliverer, nowMs: () => NOW + STALE_CONNECTION_MS + 1 }, { kind: 'message', connectionId: 'glasses', message: { type: 'keepalive' } });
+    expect(closed).toEqual(['reader']);
+  });
 });
+
