@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { connectGlassesRelay, type RelaySocket } from './glassesRelay';
+import { KEEPALIVE_MS, connectGlassesRelay, type RelaySocket } from './glassesRelay';
 
 const LINES = { previous: '前。', current: '今。', next: '次。' };
 
@@ -113,5 +113,23 @@ describe('connectGlassesRelay', () => {
     vi.advanceTimersByTime(20_000);
     expect(sockets).toHaveLength(1);
     expect(sockets[0].closed).toBe(true);
+  });
+
+  it('Test_connectGlassesRelay_SendsAKeepaliveWhileOpen', () => {
+    vi.useFakeTimers();
+    const { sockets } = connectWithFakes();
+    sockets[0].emit('open');
+    vi.advanceTimersByTime(KEEPALIVE_MS);
+    expect(sockets[0].sent.at(-1)).toEqual({ type: 'keepalive' });
+  });
+
+  it('Test_connectGlassesRelay_StopsTheKeepaliveWhenTheSocketCloses', () => {
+    vi.useFakeTimers();
+    const { sockets } = connectWithFakes();
+    sockets[0].emit('open');
+    sockets[0].emit('close');
+    const sentBefore = sockets[0].sent.length;
+    vi.advanceTimersByTime(KEEPALIVE_MS * 2);
+    expect(sockets[0].sent.length).toBe(sentBefore);
   });
 });
