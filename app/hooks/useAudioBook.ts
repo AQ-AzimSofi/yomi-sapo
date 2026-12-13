@@ -250,6 +250,15 @@ export function useAudioBook({
     audioRef.current = null;
   }, []);
 
+  // A stopped reader must leave no clip loaded for the lock screen to replay.
+  const emptyTtsAudio = useCallback(() => {
+    const audio = ttsAudioRef.current;
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  }, []);
+
   const acquireNarrationAudio = useCallback((audioUrl: string) => {
     const existing = narrationAudioRef.current;
     // An element that already failed keeps its error and never re-fires load
@@ -542,13 +551,14 @@ export function useAudioBook({
   const stop = useCallback(() => {
     playTokenRef.current++;
     detachAudio();
+    emptyTtsAudio();
     isAutoRef.current = false;
     phaseRef.current = 'main';
     updateIndex(-1);
     clearStartCursor();
     setPlaybackError(null);
     updateStatus('idle');
-  }, [clearStartCursor, detachAudio, updateIndex, updateStatus]);
+  }, [clearStartCursor, detachAudio, emptyTtsAudio, updateIndex, updateStatus]);
 
   const togglePlayPause = useCallback(() => {
     if (statusRef.current === 'loading') return;
@@ -607,6 +617,7 @@ export function useAudioBook({
     unitsRef.current = units;
     playTokenRef.current++;
     detachAudio();
+    emptyTtsAudio();
     isAutoRef.current = false;
     phaseRef.current = 'main';
     indexRef.current = -1;
@@ -616,18 +627,17 @@ export function useAudioBook({
     setCursor(-1);
     setPlaybackError(null);
     setStatus('idle');
-  }, [units, detachAudio]);
+  }, [units, detachAudio, emptyTtsAudio]);
 
   useEffect(() => {
     return () => {
       playTokenRef.current++;
       detachAudio();
       releaseNarrationAudio();
-      ttsAudioRef.current?.pause();
-      ttsAudioRef.current?.removeAttribute('src');
+      emptyTtsAudio();
       ttsAudioRef.current = null;
     };
-  }, [detachAudio, releaseNarrationAudio]);
+  }, [detachAudio, emptyTtsAudio, releaseNarrationAudio]);
 
   return {
     status,
