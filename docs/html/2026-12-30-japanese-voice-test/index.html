@@ -19,12 +19,13 @@ button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}button[aria-
 .v{display:grid;grid-template-columns:52px 96px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .v b{font:700 34px "Shippori Mincho",serif;text-align:center}.bar{height:6px;background:var(--line);cursor:pointer}.bar i{display:block;height:100%;width:0;background:var(--ac)}
 .who{font-size:14px;margin-top:6px}.s{display:flex;gap:4px}.s button{width:44px;padding:0}
+.sp{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}.sp button{width:44px;padding:0;font-size:18px}.sp span{min-width:3.2em;text-align:center}
 #acts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}
 @media(max-width:640px){.v{grid-template-columns:40px 90px minmax(0,1fr)}.s{grid-column:1/-1}.s button{flex:1}table{font-size:13px}.name{position:sticky;left:0;background:var(--bg)}}
 </style></head><body><main>
 <h1>Which voice should read your books?</h1>
-<p>Seven Japanese voices read the same text. Play them, score each from 1 (bad) to 5 (great), then reveal the names. A letter is the same voice in every passage, and all clips have equal loudness.</p>
+<p>Seven Japanese voices read the same text. Play them, score each from 1 (bad) to 5 (great), then reveal the names. If a voice is too slow, press + to speed it up; the pitch stays the same. A letter is the same voice in every passage, and all clips have equal loudness.</p>
 <div id="tabs"></div><div class="read" id="text"></div><p class="soft" id="note"></p>
 <div id="list"></div>
 <div id="acts"><button class="main" id="reveal">Reveal the voices</button><button id="copy">Copy my scores</button><button id="clear">Clear scores</button></div>
@@ -47,26 +48,29 @@ const P=[
 ['names-plain','Names, as now',names,'The voice gets only the kanji, which is what the app does today. The furigana above is the correct reading.'],
 ['names-fixed','Names, corrected',names,'The same sentence, with the four name readings sent to the voice.']];
 const E={'neural2-b':'Google Neural2-B (what the app uses now)','chirp-f':'Google Chirp 3 HD, Sulafat','chirp-m':'Google Chirp 3 HD, Charon','gemini-f':'Gemini 3.8 Flash TTS, Sulafat','gemini-m':'Gemini 3.8 Flash TTS, Charon','aivis':'AivisSpeech, まお おちつき (free, local)','voicevox':'VOICEVOX:No.7, 読み聞かせ (free, local)'};
-const L=[...'ABCDEFG'],KEY='voice-test-v1';let S={r:{},shown:false,p:0};
+const L=[...'ABCDEFG'],KEY='voice-test-v1';let S={r:{},shown:false,p:0,sp:{}};
 try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const au=new Audio();let cur='';
+const rate=l=>S.sp[l]||1;
+const setRate=()=>{if(cur)au.defaultPlaybackRate=au.playbackRate=rate(cur[0])};
 const avg=l=>{const a=P.map(p=>S.r[l+'-'+p[0]]).filter(Boolean);return a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'–'};
 const draw=()=>{const p=P[S.p];
 $('tabs').innerHTML=P.map((q,i)=>`<button data-t="${i}" aria-pressed="${i===S.p}">${q[1]}</button>`).join('');
 $('text').innerHTML=p[2];$('note').textContent=p[3];
-$('list').innerHTML=L.map(l=>{const k=l+'-'+p[0];return `<div class="v"><b>${l}</b><button data-k="${k}">${cur===k&&!au.paused?'Pause':'Play'}</button><div><div class="bar" data-b="${k}"><i></i></div>${S.shown?`<div class="who">${E[KEYMAP[l]]} · average ${avg(l)}</div>`:''}</div><div class="s" role="group" aria-label="Score for voice ${l}">${[1,2,3,4,5].map(n=>`<button data-s="${k}" data-n="${n}" aria-pressed="${S.r[k]===n}">${n}</button>`).join('')}</div></div>`}).join('');
+$('list').innerHTML=L.map(l=>{const k=l+'-'+p[0];return `<div class="v"><b>${l}</b><button data-k="${k}">${cur===k&&!au.paused?'Pause':'Play'}</button><div><div class="bar" data-b="${k}"><i></i></div><div class="sp" role="group" aria-label="Speed for voice ${l}"><button data-v="${l}" data-d="-1" aria-label="Slower"${rate(l)<=.5?' disabled':''}>−</button><span>${rate(l).toFixed(1)}x</span><button data-v="${l}" data-d="1" aria-label="Faster"${rate(l)>=2?' disabled':''}>+</button></div>${S.shown?`<div class="who">${E[KEYMAP[l]]} · average ${avg(l)}</div>`:''}</div><div class="s" role="group" aria-label="Score for voice ${l}">${[1,2,3,4,5].map(n=>`<button data-s="${k}" data-n="${n}" aria-pressed="${S.r[k]===n}">${n}</button>`).join('')}</div></div>`}).join('');
 $('reveal').textContent=S.shown?'Hide the voices':'Reveal the voices';tick()};
 const tick=()=>{const b=document.querySelector(`[data-b="${cur}"] i`);if(b)b.style.width=100*au.currentTime/(au.duration||1)+'%'};
-const play=k=>{if(cur!==k){cur=k;au.src='audio/'+k+'.mp3'}au.play().catch(e=>{if(e.name!=='AbortError')$('msg').textContent='Could not play: '+e.message})};
+const play=k=>{if(cur!==k){cur=k;au.src='audio/'+k+'.mp3'}setRate();au.play().catch(e=>{if(e.name!=='AbortError')$('msg').textContent='Could not play: '+e.message})};
 au.ontimeupdate=tick;au.onplay=au.onpause=au.onended=draw;
-document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-k],[data-s],[data-b]');if(!t)return;const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-k],[data-s],[data-b],[data-v]');if(!t)return;const d=t.dataset;
 if(d.t){au.pause();S.p=+d.t;save();draw()}
 if(d.k){if(cur===d.k&&!au.paused)au.pause();else play(d.k)}
+if(d.v){S.sp[d.v]=Math.min(2,Math.max(.5,Math.round(rate(d.v)*10+ +d.d)/10));save();setRate();draw();document.querySelector(`[data-v="${d.v}"][data-d="${d.d}"]`).focus()}
 if(d.s){S.r[d.s]=S.r[d.s]===+d.n?0:+d.n;save();draw();document.querySelector(`[data-s="${d.s}"][data-n="${d.n}"]`).focus()}
 if(d.b&&d.b===cur&&au.duration){const r=t.getBoundingClientRect();au.currentTime=au.duration*(e.clientX-r.left)/r.width}});
 $('reveal').onclick=()=>{S.shown=!S.shown;save();draw()};
 $('clear').onclick=()=>{S.r={};S.shown=false;save();draw();$('msg').textContent='Scores cleared.'};
-$('copy').onclick=()=>{const t=L.map(l=>`${l} (${KEYMAP[l]}): `+P.map(p=>`${p[0]} ${S.r[l+'-'+p[0]]||'-'}`).join(', ')+`, average ${avg(l)}`).join('\n');navigator.clipboard.writeText(t).then(()=>$('msg').textContent='Scores copied. Paste them to Claude.',()=>$('msg').textContent=t)};
+$('copy').onclick=()=>{const t=L.map(l=>`${l} (${KEYMAP[l]}): `+P.map(p=>`${p[0]} ${S.r[l+'-'+p[0]]||'-'}`).join(', ')+`, average ${avg(l)}, speed ${rate(l).toFixed(1)}x`).join('\n');navigator.clipboard.writeText(t).then(()=>$('msg').textContent='Scores copied. Paste them to Claude.',()=>$('msg').textContent=t)};
 $('cost').innerHTML=[['AivisSpeech / VOICEVOX','$0','$0','$0','$0'],['Google Neural2 (now)','$2.21','$4.25','$1.40','$2.71'],['Google Chirp 3 HD','$4.15','$7.97','$2.63','$5.08'],['Gemini 3.8 Flash-Lite TTS','$7.58','$14.55','$4.80','$9.27'],['Gemini 3.8 Flash TTS','$11.30','$21.69','$7.16','$13.82'],['ElevenLabs v4 (not in test)','$11.07','$21.25','$7.01','$13.54']].map(r=>'<tr>'+r.map((c,i)=>`<td${i?'':' class="name"'}>${c}</td>`).join('')+'</tr>').join('');
 draw()}</script></body></html>
