@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Japanese voice test, round 2</title>
+<meta name="description" content="Six Gemini narrator voices on a two-minute passage, Flash against Flash-Lite, and a check of difficult name readings.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F6F7F9,#14161b);--card:light-dark(#fff,#1d2027);--ink:light-dark(#15171C,#eceef2);--soft:light-dark(#555b66,#a9afbb);--line:light-dark(#D5D8DE,#363b46);--ac:light-dark(#2f3f8f,#a9b6ff);--on:light-dark(#fff,#14161b)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",sans-serif;overflow-x:clip}
+main{max-width:980px;margin:auto;padding:36px 16px 64px}
+h1,h2,.read{font-family:"Shippori Mincho",serif}h1{font-size:clamp(32px,6vw,46px);line-height:1.1;margin:0 0 10px}h2{font-size:26px;margin:56px 0 8px}h3{font-size:16px;margin:22px 0 0}
+p{max-width:68ch;margin:0 0 14px}.soft{color:var(--soft);font-size:14px}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);min-height:44px;padding:0 14px;cursor:pointer}button:disabled{opacity:.4}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}button[aria-pressed=true],.main{background:var(--ac);color:var(--on);border-color:var(--ac)}
+summary{cursor:pointer;min-height:44px;padding-top:9px}.read{background:var(--card);border-block:1px solid var(--line);padding:18px;font-size:18px;line-height:2.1;white-space:pre-line}
+.v{display:grid;grid-template-columns:52px 96px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.v b{font:700 34px "Shippori Mincho",serif;text-align:center}.bar{padding:12px 0;cursor:pointer}.bar u{display:block;height:6px;background:var(--line)}.bar i{display:block;height:100%;width:0;background:var(--ac)}
+.who{font-size:14px;margin-top:6px}.s,.pick,.acts{display:flex;gap:4px}.s button{width:44px;padding:0}.pick,.acts{flex-wrap:wrap;gap:8px;margin:14px 0}
+.sp{display:flex;align-items:center;gap:8px;font-size:14px}.sp button{width:44px;padding:0;font-size:18px}.sp span{min-width:3.2em;text-align:center}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+@media(max-width:640px){.v{grid-template-columns:40px 90px minmax(0,1fr)}.s{grid-column:1/-1}.s button{flex:1}table{font-size:13px}}
+</style></head><body><main>
+<h1>Which narrator could you listen to for hours?</h1>
+<p>All of these are Gemini voices. Score each one on a single question: would you want it to read you a whole book? You can jump ahead by clicking the bar, and change the speed of each voice with − and +.</p>
+<h2>1. Six narrators, two minutes each</h2>
+<details><summary>Show the text (太宰治『人間失格』)</summary><div class="read">また、自分は、空腹という事を知りませんでした。いや、それは、自分が衣食住に困らない家に育ったという意味ではなく、そんな馬鹿な意味ではなく、自分には「空腹」という感覚はどんなものだか、さっぱりわからなかったのです。へんな言いかたですが、おなかが空いていても、自分でそれに気がつかないのです。小学校、中学校、自分が学校から帰って来ると、周囲の人たちが、それ、おなかが空いたろう、自分たちにも覚えがある、学校から帰って来た時の空腹は全くひどいからな、甘納豆はどう？　カステラも、パンもあるよ、などと言って騒ぎますので、自分は持ち前のおべっか精神を発揮して、おなかが空いた、と呟いて、甘納豆を十粒ばかり口にほうり込むのですが、空腹感とは、どんなものだか、ちっともわかっていやしなかったのです。
+自分だって、それは勿論、大いにものを食べますが、しかし、空腹感から、ものを食べた記憶は、ほとんどありません。めずらしいと思われたものを食べます。豪華と思われたものを食べます。また、よそへ行って出されたものも、無理をしてまで、たいてい食べます。そうして、子供の頃の自分にとって、最も苦痛な時刻は、実に、自分の家の食事の時間でした。
+めしを食べなければ死ぬ、という言葉は、自分の耳には、ただイヤなおどかしとしか聞えませんでした。その迷信は、（いまでも自分には、何だか迷信のように思われてならないのですが）しかし、いつも自分に不安と恐怖を与えました。人間は、めしを食べなければ死ぬから、そのために働いて、めしを食べなければならぬ、という言葉ほど自分にとって難解で晦渋で、そうして脅迫めいた響きを感じさせる言葉は、無かったのです。</div></details>
+<div id="voices"></div>
+<h2>2. Is the cheaper version good enough?</h2>
+<p>In each pair the same voice reads the same text. One clip is Gemini Flash TTS. The other is Flash-Lite, which costs about 40% less per book.</p>
+<div id="pairs"></div>
+<div class="acts"><button class="main" id="reveal"></button><button id="copy">Copy my answers</button><button id="clear">Clear answers</button></div>
+<p id="msg" class="soft" role="status"></p>
+<h2>3. Difficult names</h2>
+<p>Eight hard names were read in one passage: 四月一日 (わたぬき), 陽菜 (はるな), 海 (まりん), 薬袋 (みない), 月見里 (やまなし), 一 (はじめ), 小鳥遊 (たかなし) and 月 (らいと). Replacing the kanji with kana works most of the time. Listing the readings in the instruction does not work.</p><table><thead><tr><th>How the reading was given</th><th>Flash<br>Sulafat</th><th>Flash<br>Charon</th><th>Flash-Lite<br>Sulafat</th><th>Flash-Lite<br>Charon</th></tr></thead><tbody><tr><td>Name written in hiragana</td><td>7 of 8</td><td>8 of 8</td><td>8 of 8</td><td>7 of 8</td></tr><tr><td>Name written in katakana</td><td>8 of 8</td><td>6 of 8</td><td>8 of 8</td><td>7 of 8</td></tr><tr><td>Kanji kept, readings listed in the style instruction</td><td>0 of 8</td><td>0 of 8</td><td>0 of 8</td><td>0 of 8</td></tr></tbody></table><p class="soft" style="margin-top:12px">Three AI transcribers wrote down what they heard, and a name counts when at least two heard the right reading. Each result is one clip, so treat a difference of one or two names as chance.</p>
+<p class="soft">Made 2026-12-30 with the Gemini API.</p>
+</main>
+<script>{
+const VOICES={"H": "Gemini Flash, Charon", "J": "Gemini Flash, Schedar", "K": "Gemini Flash, Gacrux", "L": "Gemini Flash, Achernar", "M": "Gemini Flash, Sulafat", "N": "Gemini Flash, Vindemiatrix"},PAIRS={"pair1": ["Flash, Sulafat", "Flash-Lite, Sulafat"], "pair2": ["Flash, Charon", "Flash-Lite, Charon"]};
+const $=i=>document.getElementById(i),KEY='voice-test-round2';
+let S={r:{},sp:{},pick:{},shown:false};try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const au=new Audio();let cur='';
+const rate=k=>S.sp[k]||1,setRate=()=>{if(cur)au.defaultPlaybackRate=au.playbackRate=rate(cur)};
+const row=(k,label,name,score)=>`<div class="v"><b>${label}</b><button data-k="${k}">${cur===k&&!au.paused?'Pause':'Play'}</button><div><div class="bar" data-b="${k}"><u><i></i></u></div><div class="sp" role="group" aria-label="Speed for ${label}"><button data-v="${k}" data-d="-1" aria-label="Slower"${rate(k)<=.5?' disabled':''}>−</button><span>${rate(k).toFixed(1)}x</span><button data-v="${k}" data-d="1" aria-label="Faster"${rate(k)>=2?' disabled':''}>+</button></div>${S.shown?`<div class="who">${name}</div>`:''}</div>${score?`<div class="s" role="group" aria-label="Score for ${label}">${[1,2,3,4,5].map(n=>`<button data-s="${k}" data-n="${n}" aria-pressed="${S.r[k]===n}">${n}</button>`).join('')}</div>`:'<span></span>'}</div>`;
+const tick=()=>{const b=document.querySelector(`[data-b="${cur}"] i`);if(b)b.style.width=100*au.currentTime/(au.duration||1)+'%'};
+const draw=()=>{
+$('voices').innerHTML=Object.entries(VOICES).map(([k,n])=>row(k,k,n,true)).join('');
+$('pairs').innerHTML=Object.entries(PAIRS).map(([p,names],i)=>`<h3>Pair ${i+1}</h3>${names.map((n,j)=>row(`${p}-${j+1}`,j+1,n,false)).join('')}<div class="pick" role="group" aria-label="Which is better in pair ${i+1}">${['1 is better','Same to me','2 is better'].map(t=>`<button data-p="${p}" data-a="${t}" aria-pressed="${S.pick[p]===t}">${t}</button>`).join('')}</div>`).join('');
+$('reveal').textContent=S.shown?'Hide the names':'Reveal the names';tick()};
+au.ontimeupdate=tick;au.onplay=au.onpause=au.onended=draw;
+const focus=s=>document.querySelector(s)?.focus();
+document.addEventListener('click',e=>{const t=e.target.closest('[data-k],[data-s],[data-b],[data-v],[data-p]');if(!t)return;const d=t.dataset;
+if(d.k){if(cur===d.k&&!au.paused){au.pause();return}if(cur!==d.k){cur=d.k;au.src=`audio/${cur}.mp3`}setRate();au.play().catch(x=>{if(x.name!=='AbortError')$('msg').textContent='Could not play: '+x.message})}
+if(d.v){S.sp[d.v]=Math.min(2,Math.max(.5,Math.round(rate(d.v)*10+ +d.d)/10));save();setRate();draw();focus(`[data-v="${d.v}"][data-d="${d.d}"]`)}
+if(d.s){S.r[d.s]=S.r[d.s]===+d.n?0:+d.n;save();draw();focus(`[data-s="${d.s}"][data-n="${d.n}"]`)}
+if(d.p){S.pick[d.p]=d.a;save();draw();focus(`[data-p="${d.p}"][data-a="${d.a}"]`)}
+if(d.b&&d.b===cur&&au.duration){const r=t.getBoundingClientRect();au.currentTime=au.duration*(e.clientX-r.left)/r.width}});
+$('reveal').onclick=()=>{S.shown=!S.shown;save();draw()};
+$('clear').onclick=()=>{S={r:{},sp:{},pick:{},shown:false};save();setRate();draw();$('msg').textContent='Answers cleared.'};
+$('copy').onclick=()=>{const t=[...Object.entries(VOICES).map(([k,n])=>`${k} (${n}): ${S.r[k]||'-'}, speed ${rate(k).toFixed(1)}x`),...Object.entries(PAIRS).map(([p,n])=>`${p} (1=${n[0]}, 2=${n[1]}): ${S.pick[p]||'-'}`)].join('\n');navigator.clipboard.writeText(t).then(()=>$('msg').textContent='Copied. Paste it to Claude.',()=>$('msg').textContent=t)};
+draw()}</script></body></html>
