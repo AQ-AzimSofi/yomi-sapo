@@ -1,5 +1,6 @@
 import { READER_CONFIG, STORAGE_KEYS } from '@/lib/constants';
 import { choicePreference, numberPreference, switchPreference } from '@/lib/preferences';
+import type { SpokenHighlightMode } from '@/lib/audio/narrationWords';
 import type { AudioBookContentMode } from '@/lib/types';
 import type { ReaderTheme } from './readerTheme';
 
@@ -35,6 +36,11 @@ export const READER_PREFERENCES = {
     key: STORAGE_KEYS.AUDIOBOOK_CONTENT_MODE,
     choices: ['main', 'sub', 'both'],
     defaultValue: 'main',
+  }),
+  spokenHighlight: choicePreference<SpokenHighlightMode>({
+    key: STORAGE_KEYS.AUDIOBOOK_HIGHLIGHT,
+    choices: ['phrase', 'word', 'off'],
+    defaultValue: 'phrase',
   }),
   stickyNotesCollapsed: switchPreference({ key: STORAGE_KEYS.STICKY_NOTES_COLLAPSED, on: true, off: false, defaultValue: true }),
 };

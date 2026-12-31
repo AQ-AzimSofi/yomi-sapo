@@ -34,7 +34,7 @@ const BookImage: React.FC<BookImageProps> = ({
   }
 
   return (
-    <div className="my-4 flex flex-col items-center">
+    <div data-book-image className="my-4 flex flex-col items-center">
       <div
         className="relative overflow-hidden border max-w-full"
         style={{

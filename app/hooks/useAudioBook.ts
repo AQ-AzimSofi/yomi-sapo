@@ -565,6 +565,14 @@ export function useAudioBook({
 
   useEffect(() => { playStepRef.current = playStep; }, [playStep]);
 
+  /** Seconds into the recording, also while it is paused, or null when another voice has the turn. */
+  const getNarrationTime = useCallback((): number | null => {
+    const audio = audioRef.current;
+    if (!audio || audio !== narrationAudioRef.current) return null;
+    // A paused element plays a silent loop, so its own clock says nothing about the recording.
+    return heldAudioRef.current?.timeSecs ?? audio.currentTime;
+  }, []);
+
   const resolveStartIndex = useCallback(() => {
     if (cursorRef.current >= 0) return cursorRef.current;
     if (indexRef.current >= 0) return indexRef.current;
@@ -722,5 +730,6 @@ export function useAudioBook({
     playSub,
     setStartCursor,
     setSpeed,
+    getNarrationTime,
   };
 }

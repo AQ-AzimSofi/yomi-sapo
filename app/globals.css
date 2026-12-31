@@ -99,6 +99,16 @@ body {
   background-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
+/* The phrase or word the narration is reading (app/read/spokenTextMark.ts), in COLORS.PLAYING
+   like the card around it. */
+::highlight(spoken-text) {
+  background-color: color-mix(in srgb, #1F6F5C 38%, transparent);
+}
+
+:root[data-theme='dark'] ::highlight(spoken-text) {
+  background-color: color-mix(in srgb, #1F6F5C 75%, transparent);
+}
+
 /* Reading content typography, the same for plain, furigana and rephrased books (ReaderItem).
    The text sizes itself from the reader container (app/read/page.tsx), which the font size and
    line height sliders set. At their defaults (16px, 1.8) the original text is 18px on 28px lines

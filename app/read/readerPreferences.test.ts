@@ -16,6 +16,7 @@ describe('READER_PREFERENCES keys', () => {
       readerTheme: 'reader_dark_mode',
       audiobookEnabled: 'audiobook_enabled',
       audiobookContentMode: 'audiobook_content_mode',
+      spokenHighlight: 'audiobook_highlight',
       stickyNotesCollapsed: 'sticky_notes_collapsed',
     });
   });
@@ -36,6 +37,7 @@ describe('READER_PREFERENCES defaults', () => {
       readerTheme: 'light',
       audiobookEnabled: false,
       audiobookContentMode: 'main',
+      spokenHighlight: 'phrase',
       stickyNotesCollapsed: true,
     });
   });
@@ -147,5 +149,17 @@ describe('READER_PREFERENCES.audiobookContentMode', () => {
 
   it('falls back to main for an unknown mode', () => {
     expect(preferenceValue(audiobookContentMode, 'loud')).toBe('main');
+  });
+});
+
+describe('READER_PREFERENCES.spokenHighlight', () => {
+  const { spokenHighlight } = READER_PREFERENCES;
+
+  it.each(['phrase', 'word', 'off'])('reads the stored mode %s', (mode) => {
+    expect(preferenceValue(spokenHighlight, mode)).toBe(mode);
+  });
+
+  it('falls back to phrase for an unknown mode', () => {
+    expect(preferenceValue(spokenHighlight, 'letter')).toBe('phrase');
   });
 });

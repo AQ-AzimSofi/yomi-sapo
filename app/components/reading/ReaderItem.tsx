@@ -197,7 +197,7 @@ function ReaderItem({
 
   const renderMainText = (): ReactNode => {
     if (isTranslationShown && translatedText) {
-      return <span style={{ color: THEME.SECONDARY_DARK }}>{translatedText}</span>;
+      return <span data-translation style={{ color: THEME.SECONDARY_DARK }}>{translatedText}</span>;
     }
     if (!hasIllustration(parts)) {
       return parts.map((part, index) => part.kind === "text" && renderTextRun(part, index));

@@ -37,6 +37,7 @@ import { useMediaSession } from '@/app/hooks/useMediaSession';
 import { useGlassesLink } from '@/app/hooks/useGlassesLink';
 import type { GlassesCommand } from '@/lib/glasses/glassesLink';
 import { useNarration } from '@/app/hooks/useNarration';
+import { useSpokenHighlight } from '@/app/hooks/useSpokenHighlight';
 import { useReadAloud } from '@/app/hooks/useReadAloud';
 import { useOpenedOnce } from '@/app/hooks/useOpenedOnce';
 import { usePreference } from '@/app/hooks/usePreference';
@@ -146,6 +147,7 @@ function ReaderContent({
   const [audiobookEnabled, setAudiobookEnabled] = usePreference(READER_PREFERENCES.audiobookEnabled);
   const [keyboardMode, setKeyboardMode] = useState(false);
   const [contentMode, setContentMode] = usePreference(READER_PREFERENCES.audiobookContentMode);
+  const [spokenHighlight] = usePreference(READER_PREFERENCES.spokenHighlight);
 
   const [activePanel, setActivePanel] = useState<ActivePanel>(null);
   // Not a panel: the key prompt opens over whichever panel asked for the key.
@@ -322,11 +324,22 @@ function ReaderContent({
     setStartCursor,
     setSpeed: setAudioSpeed,
     stop: stopAudioBook,
+    getNarrationTime,
   } = useAudioBook({
     units: playableUnits,
     contentMode,
     narration,
     getStartIndex,
+  });
+
+  useSpokenHighlight({
+    unitIndex: audioIndex,
+    words: narration?.cues[audioIndex]?.words,
+    mode: spokenHighlight,
+    status: audioStatus,
+    getNarrationTime,
+    bottomInsetPx: AUDIO_BAR_INSET_PX,
+    page: currentPage,
   });
 
   const { state: readAloud, toggle: toggleReadAloud, stop: stopReadAloud } = useReadAloud(audioSpeed);
@@ -467,7 +480,10 @@ function ReaderContent({
     if (targetPage !== currentPage) return;
     const timer = setTimeout(() => {
       const activeItem = document.querySelector(`[data-global-index="${audioIndex}"]`);
-      if (activeItem) activeItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!activeItem) return;
+      // Centering a unit taller than the screen would hide the line that is read first.
+      const fitsScreen = activeItem.clientHeight < window.innerHeight - AUDIO_BAR_INSET_PX;
+      activeItem.scrollIntoView({ behavior: 'smooth', block: fitsScreen ? 'center' : 'start' });
     }, 100);
     return () => clearTimeout(timer);
   }, [audioIndex, audiobookEnabled, currentPage]);

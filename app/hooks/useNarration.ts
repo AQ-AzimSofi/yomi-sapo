@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toBookKey, type BookRef } from '@/lib/books/bookRef';
 import { ApiError, fetchNarration } from '@/lib/api/client';
+import { parseNarrationWords } from '@/lib/audio/narrationWords';
 import type { NarrationCue, NarrationManifest } from '@/lib/types';
 
 export interface NarrationLoad {
@@ -14,11 +15,12 @@ const ABSENT: NarrationLoad = { manifest: null, error: null };
 
 function parseCue(value: unknown): NarrationCue | null {
   if (!value || typeof value !== 'object') return null;
-  const { start, end } = value as Record<string, unknown>;
+  const { start, end, words } = value as Record<string, unknown>;
   if (typeof start !== 'number' || typeof end !== 'number') return null;
   if (!isFinite(start) || !isFinite(end)) return null;
   if (start < 0 || end <= start) return null;
-  return { start, end };
+  const parsedWords = parseNarrationWords(words);
+  return parsedWords ? { start, end, words: parsedWords } : { start, end };
 }
 
 function parseManifest(value: unknown, bookKey: string): NarrationManifest | null {
