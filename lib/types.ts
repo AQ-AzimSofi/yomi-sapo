@@ -23,7 +23,12 @@ export type AudioBookContentMode = 'main' | 'sub' | 'both';
 export interface NarrationCue {
   start: number;
   end: number;
+  words?: NarrationWord[];
 }
+
+// 朗読中の単語。offset は表示される本文の文字位置（空白とふりがなは数えない）、
+// startSecs は音源の先頭からの秒数、startsPhrase は文節の先頭なら 1
+export type NarrationWord = [offset: number, startSecs: number, startsPhrase: 0 | 1];
 
 // 朗読音源のマニフェスト。cues の添字は PlayableUnit.globalIndex と一致し、
 // 音源が対応していないユニットは null（TTSにフォールバックする）
