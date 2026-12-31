@@ -13,7 +13,7 @@ main{max-width:980px;margin:auto;padding:36px 16px 64px}
 h1,h2,.read{font-family:"Shippori Mincho",serif}h1{font-size:clamp(32px,6vw,46px);line-height:1.1;margin:0 0 10px}h2{font-size:26px;margin:56px 0 8px}
 p{max-width:68ch;margin:0 0 14px}.soft{color:var(--soft);font-size:14px}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);min-height:44px;padding:0 14px;cursor:pointer}
-button:disabled{opacity:.4}
+button[aria-disabled=true]{opacity:.4}
 button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}button[aria-pressed=true],.main{background:var(--ac);color:var(--on);border-color:var(--ac)}
 #tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 14px}
 .read{background:var(--card);border-block:1px solid var(--line);padding:18px;font-size:18px;line-height:2.1;margin:0 0 6px}rt{font-size:.55em}
@@ -57,11 +57,11 @@ const rate=l=>S.sp[l]||1;
 const setRate=()=>{if(cur)au.defaultPlaybackRate=au.playbackRate=rate(cur[0])};
 const avg=l=>{const a=P.map(p=>S.r[l+'-'+p[0]]).filter(Boolean);return a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'–'};
 const focusedSelector=()=>Object.entries(document.activeElement?.dataset||{}).map(([k,v])=>`[data-${k}="${v}"]`).join('');
-const refocus=s=>{const b=s&&document.querySelector(s);if(!b)return;(b.disabled?b.parentElement.querySelector('button:enabled'):b).focus({preventScroll:true})};
+const refocus=s=>{if(s)document.querySelector(s)?.focus({preventScroll:true})};
 const draw=()=>{const p=P[S.p],focused=focusedSelector();
 $('tabs').innerHTML=P.map((q,i)=>`<button data-t="${i}" aria-pressed="${i===S.p}">${q[1]}</button>`).join('');
 $('text').innerHTML=p[2];$('note').textContent=p[3];
-$('list').innerHTML=L.map(l=>{const k=l+'-'+p[0];return `<div class="v"><b>${l}</b><button data-k="${k}">${cur===k&&!au.paused?'Pause':'Play'}</button><div><div class="bar" data-b="${k}"><i></i></div><div class="sp" role="group" aria-label="Speed for voice ${l}"><button data-v="${l}" data-d="-1" aria-label="Slower"${rate(l)<=.5?' disabled':''}>−</button><span>${rate(l).toFixed(1)}x</span><button data-v="${l}" data-d="1" aria-label="Faster"${rate(l)>=2?' disabled':''}>+</button></div>${S.shown?`<div class="who">${E[KEYMAP[l]]} · average ${avg(l)}</div>`:''}</div><div class="s" role="group" aria-label="Score for voice ${l}">${[1,2,3,4,5].map(n=>`<button data-s="${k}" data-n="${n}" aria-pressed="${S.r[k]===n}">${n}</button>`).join('')}</div></div>`}).join('');
+$('list').innerHTML=L.map(l=>{const k=l+'-'+p[0];return `<div class="v"><b>${l}</b><button data-k="${k}">${cur===k&&!au.paused?'Pause':'Play'}</button><div><div class="bar" data-b="${k}"><i></i></div><div class="sp" role="group" aria-label="Speed for voice ${l}"><button data-v="${l}" data-d="-1" aria-label="Slower"${rate(l)<=.5?' aria-disabled="true"':''}>−</button><span>${rate(l).toFixed(1)}x</span><button data-v="${l}" data-d="1" aria-label="Faster"${rate(l)>=2?' aria-disabled="true"':''}>+</button></div>${S.shown?`<div class="who">${E[KEYMAP[l]]} · average ${avg(l)}</div>`:''}</div><div class="s" role="group" aria-label="Score for voice ${l}">${[1,2,3,4,5].map(n=>`<button data-s="${k}" data-n="${n}" aria-pressed="${S.r[k]===n}">${n}</button>`).join('')}</div></div>`}).join('');
 $('reveal').textContent=S.shown?'Hide the voices':'Reveal the voices';tick();refocus(focused)};
 const tick=()=>{const b=document.querySelector(`[data-b="${cur}"] i`);if(b)b.style.width=100*au.currentTime/(au.duration||1)+'%'};
 const play=k=>{if(cur===k&&!au.paused){au.pause();return}if(cur!==k){cur=k;au.src='audio/'+k+'.mp3'}setRate();au.play().catch(e=>{if(e.name!=='AbortError')$('msg').textContent='Could not play: '+e.message})};
