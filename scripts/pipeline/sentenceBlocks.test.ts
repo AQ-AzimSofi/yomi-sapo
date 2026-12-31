@@ -41,6 +41,10 @@ describe('splitIntoBlocks', () => {
     expect(splitIntoBlocks('一。二。<sup>*2</sup>三。')).toEqual(['一。二。<sup>*2</sup>', '三。']);
   });
 
+  it('Test_splitIntoBlocks_BracketedFootnoteMarkStaysWithItsSentence', () => {
+    expect(splitIntoBlocks('一。二。［４］三。［14］')).toEqual(['一。二。［４］', '三。［14］']);
+  });
+
   it('Test_splitIntoBlocks_ClosingBracketWithoutAnOpeningOne', () => {
     expect(splitIntoBlocks('一」二。三。四。')).toEqual(['一」二。三。', '四。']);
   });
