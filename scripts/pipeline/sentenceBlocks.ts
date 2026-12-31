@@ -6,10 +6,10 @@ const MAX_SENTENCES_PER_BLOCK = 2;
 const LONG_SENTENCE_CHARS = 120;
 
 // Closing brackets and footnote marks after the punctuation belong to the sentence they end.
-const SENTENCE_END_PATTERN = /[。？！?!]+((?:[」』）)]|<sup>[^<]*<\/sup>|\\?\*\d+|[［[][\d０-９]+[］\]])*)/g;
+const SENTENCE_END_PATTERN = /[。？！?!]+((?:[」』）)》〉】〟”］]|<sup>[^<]*<\/sup>|\\?\*\d+|[［[][\d０-９]+[］\]])*)/g;
 const CONTINUES_SENTENCE_PATTERN = /^(?:[、。と]|って)/;
-const OPENING_BRACKETS = '「『（(';
-const CLOSING_BRACKETS = '」』）)';
+const OPENING_BRACKETS = '「『（(《〈【〝“［';
+const CLOSING_BRACKETS = '」』）)》〉】〟”］';
 
 interface Block {
   text: string;
