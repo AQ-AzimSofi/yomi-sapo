@@ -57,7 +57,7 @@ const rate=l=>S.sp[l]||1;
 const setRate=()=>{if(cur)au.defaultPlaybackRate=au.playbackRate=rate(cur[0])};
 const avg=l=>{const a=P.map(p=>S.r[l+'-'+p[0]]).filter(Boolean);return a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'–'};
 const focusedSelector=()=>Object.entries(document.activeElement?.dataset||{}).map(([k,v])=>`[data-${k}="${v}"]`).join('');
-const refocus=s=>{const b=s&&document.querySelector(s);if(!b)return;(b.disabled?b.parentElement.querySelector('button:enabled'):b).focus()};
+const refocus=s=>{const b=s&&document.querySelector(s);if(!b)return;(b.disabled?b.parentElement.querySelector('button:enabled'):b).focus({preventScroll:true})};
 const draw=()=>{const p=P[S.p],focused=focusedSelector();
 $('tabs').innerHTML=P.map((q,i)=>`<button data-t="${i}" aria-pressed="${i===S.p}">${q[1]}</button>`).join('');
 $('text').innerHTML=p[2];$('note').textContent=p[3];
