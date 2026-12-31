@@ -44,6 +44,11 @@ export function numberParagraphs(paragraphs: readonly string[], numbers: readonl
   return numbers.map((number) => `[${number}] ${paragraphs[number - 1]}`).join('\n');
 }
 
+// 「それ」 in a skipped block may point at the block before it, so a retry sends that one along.
+export function withPrecedingNumbers(numbers: readonly number[]): number[] {
+  return [...new Set(numbers.flatMap((number) => [number - 1, number]))].filter((number) => number > 0);
+}
+
 // Lines without a requested number, such as a preamble, are dropped.
 export function parseRewrites(response: string, requestedNumbers: ReadonlySet<number>): RewritesByNumber {
   const entries = response
@@ -134,7 +139,7 @@ async function collectRewrites(round: RewriteRound): Promise<RewriteRound> {
   if (round.attempt > 1) {
     console.log(`    Asking again for ${pendingNumbers.length} skipped paragraph(s) (attempt ${round.attempt}/${MAX_ATTEMPTS})...`);
   }
-  const response = await runClaude(numberParagraphs(round.paragraphs, pendingNumbers), round.model, round.signal);
+  const response = await runClaude(numberParagraphs(round.paragraphs, withPrecedingNumbers(pendingNumbers)), round.model, round.signal);
   const found = parseRewrites(response, new Set(pendingNumbers));
   return collectRewrites({
     ...round,

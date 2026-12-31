@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatPairs, isClaudeModel, numberParagraphs, parseRewrites, rephraseWithClaude, splitParagraphs } from './claude-rephrase';
+import { formatPairs, isClaudeModel, numberParagraphs, parseRewrites, rephraseWithClaude, splitParagraphs, withPrecedingNumbers } from './claude-rephrase';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 
@@ -16,7 +16,36 @@ function spawnClaudeThatAnswersOnlyAnAbort(_command: string, _args: readonly str
   return child;
 }
 
+function spawnClaudeThatReplies(result: string, inputs: string[]) {
+  return () => {
+    const child = Object.assign(new EventEmitter(), {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      stdin: {
+        end: (input: string) => {
+          inputs.push(input);
+          child.stdout.emit('data', Buffer.from(JSON.stringify({ result, is_error: false })));
+          child.emit('close', 0);
+        },
+      },
+    });
+    return child;
+  };
+}
+
 describe('rephraseWithClaude', () => {
+  it('Test_rephraseWithClaude_RetrySendsTheBlockBeforeTheSkippedOne', async () => {
+    const inputs: string[] = [];
+    vi.mocked(spawn)
+      .mockImplementationOnce(spawnClaudeThatReplies('[1] a\n[2] b', inputs) as unknown as typeof spawn)
+      .mockImplementationOnce(spawnClaudeThatReplies('[2] again\n[3] c', inputs) as unknown as typeof spawn);
+
+    const rephrase = await rephraseWithClaude(['A', 'B', 'C'], 'opus');
+
+    expect(inputs).toEqual(['[1] A\n[2] B\n[3] C', '[2] B\n[3] C']);
+    expect(rephrase.text).toBe('< A\n>> a\n\n< B\n>> b\n\n< C\n>> c');
+  });
+
   it('Test_rephraseWithClaude_StoppedBeforeTheCallStartsNoClaude', async () => {
     await expect(rephraseWithClaude(['吾輩は猫である。'], 'sonnet', AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
     expect(spawn).not.toHaveBeenCalled();
@@ -47,6 +76,16 @@ describe('isClaudeModel', () => {
 describe('splitParagraphs', () => {
   it('Test_splitParagraphs_DropsBlankLinesAndIndent', () => {
     expect(splitParagraphs('　A\n\nB \n')).toEqual(['A', 'B']);
+  });
+});
+
+describe('withPrecedingNumbers', () => {
+  it('Test_withPrecedingNumbers_AddsTheBlockBeforeEachSkippedOne', () => {
+    expect(withPrecedingNumbers([1, 4, 5])).toEqual([1, 3, 4, 5]);
+  });
+
+  it('Test_withPrecedingNumbers_EveryBlockStaysAsItIs', () => {
+    expect(withPrecedingNumbers([1, 2, 3])).toEqual([1, 2, 3]);
   });
 });
 

@@ -41,7 +41,7 @@ export const BOOK_PIPELINE_FLAGS = {
     min: 0,
     description: 'Gemini: least seconds between two requests on the same key, on top of waiting out rate limits (429); Claude ignores it',
   }),
-  model: textFlag({ name: 'model', valueName: 'name', defaultValue: 'sonnet', description: 'Claude model (sonnet, opus) or a gemini-* model' }),
+  model: textFlag({ name: 'model', valueName: 'name', defaultValue: 'claude-opus-5-6', description: 'Claude model (an id or an alias such as opus) or a gemini-* model' }),
   skipExtract: switchFlag({ name: 'skip-extract', description: 'Use public/<output-dir>/<book>/<book>.txt as it is; the input path only names the book' }),
   skipRephrase: switchFlag({ name: 'skip-rephrase', description: "Only extract, don't rephrase" }),
   skipImages: switchFlag({ name: 'skip-images', description: 'Has no effect: the EPUB extractor always writes the images' }),
