@@ -109,6 +109,8 @@ The finished book is in the local database only. `npm run db:sync` and its push 
 
 Lets the reader's play button use a real narration instead of Google TTS. Needs the
 recording plus a transcript of it — not the ebook text, it must match what is spoken.
+One transcript line covers at most one reader block, so for a rephrase file, whose blocks
+are one or two sentences, the transcript needs lines at least that short.
 
 ```bash
 # 1. Align transcript to audio -> .srt (for eyeballing) + .timings.json
