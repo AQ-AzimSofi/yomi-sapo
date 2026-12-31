@@ -52,9 +52,10 @@ const draw=()=>{const focused=focusedSelector();
 $('voices').innerHTML=Object.entries(VOICES).map(([k,n])=>row(k,k,n,true)).join('');
 $('pairs').innerHTML=Object.entries(PAIRS).map(([p,names],i)=>`<h3>Pair ${i+1}</h3>${names.map((n,j)=>row(`${p}-${j+1}`,j+1,n,false)).join('')}<div class="pick" role="group" aria-label="Which is better in pair ${i+1}">${['1 is better','Same to me','2 is better'].map(t=>`<button data-p="${p}" data-a="${t}" aria-pressed="${S.pick[p]===t}">${t}</button>`).join('')}</div>`).join('');
 $('reveal').textContent=S.shown?'Hide the names':'Reveal the names';tick();refocus(focused)};
+const play=k=>{if(cur===k&&!au.paused){au.pause();return}if(cur!==k){cur=k;au.src=`audio/${k}.mp3`}setRate();au.play().catch(x=>{if(x.name!=='AbortError')$('msg').textContent='Could not play: '+x.message})};
 au.ontimeupdate=tick;au.onplay=au.onpause=au.onended=draw;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-k],[data-s],[data-b],[data-v],[data-p]');if(!t)return;const d=t.dataset;
-if(d.k){if(cur===d.k&&!au.paused){au.pause();return}if(cur!==d.k){cur=d.k;au.src=`audio/${cur}.mp3`}setRate();au.play().catch(x=>{if(x.name!=='AbortError')$('msg').textContent='Could not play: '+x.message})}
+if(d.k)play(d.k);
 if(d.v){S.sp[d.v]=Math.min(2,Math.max(.5,Math.round(rate(d.v)*10+ +d.d)/10));save();setRate();draw()}
 if(d.s){S.r[d.s]=S.r[d.s]===+d.n?0:+d.n;save();draw()}
 if(d.p){S.pick[d.p]=d.a;save();draw()}

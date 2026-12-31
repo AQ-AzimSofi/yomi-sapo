@@ -64,11 +64,11 @@ $('text').innerHTML=p[2];$('note').textContent=p[3];
 $('list').innerHTML=L.map(l=>{const k=l+'-'+p[0];return `<div class="v"><b>${l}</b><button data-k="${k}">${cur===k&&!au.paused?'Pause':'Play'}</button><div><div class="bar" data-b="${k}"><i></i></div><div class="sp" role="group" aria-label="Speed for voice ${l}"><button data-v="${l}" data-d="-1" aria-label="Slower"${rate(l)<=.5?' disabled':''}>−</button><span>${rate(l).toFixed(1)}x</span><button data-v="${l}" data-d="1" aria-label="Faster"${rate(l)>=2?' disabled':''}>+</button></div>${S.shown?`<div class="who">${E[KEYMAP[l]]} · average ${avg(l)}</div>`:''}</div><div class="s" role="group" aria-label="Score for voice ${l}">${[1,2,3,4,5].map(n=>`<button data-s="${k}" data-n="${n}" aria-pressed="${S.r[k]===n}">${n}</button>`).join('')}</div></div>`}).join('');
 $('reveal').textContent=S.shown?'Hide the voices':'Reveal the voices';tick();refocus(focused)};
 const tick=()=>{const b=document.querySelector(`[data-b="${cur}"] i`);if(b)b.style.width=100*au.currentTime/(au.duration||1)+'%'};
-const play=k=>{if(cur!==k){cur=k;au.src='audio/'+k+'.mp3'}setRate();au.play().catch(e=>{if(e.name!=='AbortError')$('msg').textContent='Could not play: '+e.message})};
+const play=k=>{if(cur===k&&!au.paused){au.pause();return}if(cur!==k){cur=k;au.src='audio/'+k+'.mp3'}setRate();au.play().catch(e=>{if(e.name!=='AbortError')$('msg').textContent='Could not play: '+e.message})};
 au.ontimeupdate=tick;au.onplay=au.onpause=au.onended=draw;
 document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-k],[data-s],[data-b],[data-v]');if(!t)return;const d=t.dataset;
 if(d.t){au.pause();S.p=+d.t;save();draw()}
-if(d.k){if(cur===d.k&&!au.paused)au.pause();else play(d.k)}
+if(d.k)play(d.k);
 if(d.v){S.sp[d.v]=Math.min(2,Math.max(.5,Math.round(rate(d.v)*10+ +d.d)/10));save();setRate();draw()}
 if(d.s){S.r[d.s]=S.r[d.s]===+d.n?0:+d.n;save();draw()}
 if(d.b&&d.b===cur&&au.duration){const r=t.getBoundingClientRect();au.currentTime=au.duration*(e.clientX-r.left)/r.width}});
