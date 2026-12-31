@@ -57,6 +57,10 @@ describe('visibleCharacterIndex', () => {
     expect(visibleCharacterIndex('　愛は\n技術', visibleOffset)).toBe(index);
   });
 
+  it('counts a character stored as two code units once', () => {
+    expect(visibleCharacterIndex('𠮟る', 1)).toBe(2);
+  });
+
   it('gives the text length past the last character', () => {
     expect(visibleCharacterIndex('愛は ', Infinity)).toBe(3);
   });

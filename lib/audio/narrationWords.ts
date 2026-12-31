@@ -36,6 +36,6 @@ export function spokenSpanAt(words: readonly NarrationWord[], mode: SpokenHighli
  * last one. The reader trims and re-spaces book text, so word offsets do not count whitespace.
  */
 export function visibleCharacterIndex(text: string, visibleOffset: number): number {
-  const visible = [...text.matchAll(/\S/g)];
+  const visible = [...text.matchAll(/\S/gu)];
   return visible[visibleOffset]?.index ?? text.length;
 }

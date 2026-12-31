@@ -172,7 +172,7 @@ EOF
 Note the row counts. The checks pass when:
 
 - `largest_book_bytes` is under 3,900,000. DSQL stores at most 1 MiB per value after compression; real book text fit at 3.90 MB and did not at 3.95 MB. Each book over 3.5 MB is checked again by the copy, which estimates its compressed size and refuses to write anything if one does not fit.
-- `largest_narration` is far below 72,000 units, where the cue list reaches the same 1 MiB.
+- `largest_narration` is far below 72,000 units, where the cue list reaches the same 1 MiB. Cues with word times (`words`) are larger: there the estimate is about 80,000 words.
 
 `stale_content_bytes` needs no action: the copy writes those as NULL, so the library recounts those books on its first load.
 

@@ -162,8 +162,8 @@ Notes:
 - Rephrased text has no recording, so `sub` playback stays on TTS
 - A cue may carry `words`, a list of `[offset, startSecs, startsPhrase]`. With it the
   reader marks the phrase or word being read; without it only the paragraph is marked.
-  `offset` counts the visible characters before the word in the unit's text, without
-  whitespace and furigana, `startSecs` counts from the start of the recording, and
+  `offset` counts the visible characters (Unicode code points) before the word in the
+  unit's text, without whitespace, furigana and `[IMAGE:...]` markers, `startSecs` counts from the start of the recording, and
   `startsPhrase` is 1 on the first word of a phrase. `build-narration.ts` does not
   write `words`; `sync-narration.ts` stores them as they are in the manifest
 
