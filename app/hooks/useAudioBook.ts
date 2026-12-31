@@ -565,6 +565,13 @@ export function useAudioBook({
 
   useEffect(() => { playStepRef.current = playStep; }, [playStep]);
 
+  /** Seconds into the recording, or null while it is not what the reader hears. */
+  const getNarrationTime = useCallback((): number | null => {
+    const audio = audioRef.current;
+    if (!audio || audio !== narrationAudioRef.current || heldAudioRef.current) return null;
+    return audio.currentTime;
+  }, []);
+
   const resolveStartIndex = useCallback(() => {
     if (cursorRef.current >= 0) return cursorRef.current;
     if (indexRef.current >= 0) return indexRef.current;
@@ -722,5 +729,6 @@ export function useAudioBook({
     playSub,
     setStartCursor,
     setSpeed,
+    getNarrationTime,
   };
 }

@@ -15,6 +15,16 @@ export function shownTextRange(nodes: readonly Text[], start: number, end: numbe
   return range;
 }
 
+/** One range per text node, so that a highlight leaves out the furigana between them. */
+export function shownTextRanges(nodes: readonly Text[], start: number, end: number): Range[] {
+  return nodes.flatMap((node, index) => {
+    const nodeStart = nodes.slice(0, index).reduce((length, earlier) => length + earlier.data.length, 0);
+    const from = Math.max(start - nodeStart, 0);
+    const to = Math.min(end - nodeStart, node.data.length);
+    return from < to ? [shownTextRange([node], from, to)] : [];
+  });
+}
+
 /** False in browsers without the CSS highlight registry, which show the text unmarked. */
 export function canHighlightText(): boolean {
   return typeof CSS !== 'undefined' && 'highlights' in CSS;
