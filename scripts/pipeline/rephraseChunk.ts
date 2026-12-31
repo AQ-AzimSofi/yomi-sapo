@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { AI_MODELS, VN_RETRY_CONFIG } from '../../lib/constants';
 import { rephraseWithClaude, splitParagraphs } from '../utils/claude-rephrase';
 import { stripRubyTags } from './chunking';
+import { splitIntoBlocks } from './sentenceBlocks';
 import { findFormatProblem, sanitizeRephraseResponse, type SanitizedRephrase } from './rephraseFormat';
 import {
   describeError,
@@ -281,7 +282,8 @@ export function createGeminiRephraser({ model, delaySeconds }: GeminiSettings, c
 
 // A failed claude -p call (usage limit, sign-in) stops the run; this chunk stays unfinished, so rerunning resumes it.
 async function rephraseChunkWithClaude(chunk: string, model: string, signal: AbortSignal): Promise<ChunkOutput> {
-  const rephrased = await rephraseWithClaude(splitParagraphs(stripRubyTags(chunk)), model, signal).catch((error: unknown) => {
+  const blocks = splitParagraphs(stripRubyTags(chunk)).flatMap((paragraph) => splitIntoBlocks(paragraph));
+  const rephrased = await rephraseWithClaude(blocks, model, signal).catch((error: unknown) => {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`${reason}\n${RESUME_HINT}`, { cause: error });
   });
