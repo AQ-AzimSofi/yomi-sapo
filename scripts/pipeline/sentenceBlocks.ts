@@ -51,7 +51,7 @@ function splitSentences(text: string): string[] {
   });
 }
 
-/** Cuts a paragraph into blocks of one or two sentences. Only whitespace between blocks is dropped. */
+/** Cuts a paragraph into blocks of one or two sentences; a short quotation counts as part of its sentence. Only whitespace between blocks is dropped. */
 export function splitIntoBlocks(paragraph: string): string[] {
   return splitSentences(paragraph)
     .reduce<Block[]>((blocks, sentence) => {
