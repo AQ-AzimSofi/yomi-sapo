@@ -196,6 +196,7 @@ export const STORAGE_KEYS = {
   // オーディオブック設定
   AUDIOBOOK_ENABLED: 'audiobook_enabled',
   AUDIOBOOK_CONTENT_MODE: 'audiobook_content_mode',
+  AUDIOBOOK_HIGHLIGHT: 'audiobook_highlight',
   // Even G2 glasses relay (address and token, set by /glasses-link)
   GLASSES_LINK: 'glasses_link',
   // Guest mode (bring-your-own API keys, stored only in the browser)

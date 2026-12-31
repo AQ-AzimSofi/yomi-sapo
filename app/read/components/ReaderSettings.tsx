@@ -1,8 +1,15 @@
 'use client';
 
-import { READER_CONFIG } from '@/lib/constants';
+import { READER_CONFIG, THEME } from '@/lib/constants';
+import type { SpokenHighlightMode } from '@/lib/audio/narrationWords';
 import { usePreference } from '@/app/hooks/usePreference';
 import { READER_PREFERENCES } from '../readerPreferences';
+
+const SPOKEN_HIGHLIGHT_CHOICES: { value: SpokenHighlightMode; label: string }[] = [
+  { value: 'phrase', label: '文節' },
+  { value: 'word', label: '単語' },
+  { value: 'off', label: 'なし' },
+];
 
 function sliderGradient(value: number, min: number, max: number): string {
   const percent = ((value - min) / (max - min)) * 100;
@@ -14,6 +21,7 @@ export default function ReaderSettings() {
   const [lineHeight, setLineHeight] = usePreference(READER_PREFERENCES.lineHeight);
   const [aiExplanationEnabled, setAiExplanationEnabled] = usePreference(READER_PREFERENCES.aiExplanationEnabled);
   const [audiobookEnabled, setAudiobookEnabled] = usePreference(READER_PREFERENCES.audiobookEnabled);
+  const [spokenHighlight, setSpokenHighlight] = usePreference(READER_PREFERENCES.spokenHighlight);
 
   return (
     <div className="space-y-6">
@@ -87,6 +95,36 @@ export default function ReaderSettings() {
             <span className="thumb" />
           </button>
         </div>
+        {audiobookEnabled && (
+          <div className="settings-row flex-wrap">
+            <div className="w-full">
+              <div className="settings-label">読んでいる部分の表示</div>
+              <div className="settings-sublabel">朗読に合わせて本文に色をつける</div>
+            </div>
+            <div
+              role="group"
+              aria-label="読んでいる部分の表示"
+              className="inline-flex flex-shrink-0"
+              style={{ border: `1px solid ${THEME.NEUTRAL}` }}
+            >
+              {SPOKEN_HIGHLIGHT_CHOICES.map(({ value, label }) => (
+                <button
+                  key={value}
+                  aria-pressed={value === spokenHighlight}
+                  onClick={() => setSpokenHighlight(value)}
+                  className="min-h-11 px-4 text-[13px] cursor-pointer"
+                  style={{
+                    backgroundColor: value === spokenHighlight ? THEME.INK : 'transparent',
+                    color: value === spokenHighlight ? THEME.ON_INK : THEME.SECONDARY,
+                    fontWeight: value === spokenHighlight ? 700 : 400,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
