@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Japanese voice blind test</title>
+<meta name="claude:search" content="A blind listening test of seven Japanese text-to-speech voices for audiobooks. The listener plays the same passage in voices A to G, scores each from 1 to 5, then reveals which engine each letter was. Also has a cost table per book and a before/after test of name readings. Paper and indigo look.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F6F7F9,#14161b);--card:light-dark(#fff,#1d2027);--ink:light-dark(#15171C,#eceef2);--soft:light-dark(#555b66,#a9afbb);--line:light-dark(#D5D8DE,#363b46);--ac:light-dark(#2f3f8f,#a9b6ff);--on:light-dark(#fff,#14161b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",sans-serif;overflow-x:clip}
+main{max-width:980px;margin:auto;padding:36px 16px 64px}
+h1,h2,.read{font-family:"Shippori Mincho",serif}h1{font-size:clamp(32px,6vw,46px);line-height:1.1;margin:0 0 10px}h2{font-size:26px;margin:56px 0 8px}
+p{max-width:68ch;margin:0 0 14px}.soft{color:var(--soft);font-size:14px}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);min-height:44px;padding:0 14px;cursor:pointer}
+button[aria-disabled=true]{opacity:.4}
+button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}button[aria-pressed=true],.main{background:var(--ac);color:var(--on);border-color:var(--ac)}
+#tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 14px}
+.read{background:var(--card);border-block:1px solid var(--line);padding:18px;font-size:18px;line-height:2.1;margin:0 0 6px}rt{font-size:.55em}
+.v{display:grid;grid-template-columns:52px 96px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.v b{font:700 34px "Shippori Mincho",serif;text-align:center}.bar{height:6px;background:var(--line);cursor:pointer}.bar i{display:block;height:100%;width:0;background:var(--ac)}
+.who{font-size:14px;margin-top:6px}.s{display:flex;gap:4px}.s button{width:44px;padding:0}
+.sp{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}.sp button{width:44px;padding:0;font-size:18px}.sp span{min-width:3.2em;text-align:center}
+#acts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}
+@media(max-width:640px){.v{grid-template-columns:40px 90px minmax(0,1fr)}.s{grid-column:1/-1}.s button{flex:1}table{font-size:13px}.name{position:sticky;left:0;background:var(--bg)}}
+</style></head><body><main>
+<h1>Which voice should read your books?</h1>
+<p>Seven Japanese voices read the same text. Play them, score each from 1 (bad) to 5 (great), then reveal the names. If a voice is too slow, press + to speed it up; the pitch stays the same. A letter is the same voice in every passage, and all clips have equal loudness.</p>
+<div id="tabs"></div><div class="read" id="text" lang="ja"></div><p class="soft" id="note"></p>
+<div id="list"></div>
+<div id="acts"><button class="main" id="reveal">Reveal the voices</button><button id="copy">Copy my scores</button><button id="clear">Clear scores</button></div>
+<p id="msg" class="soft" role="status"></p>
+
+<h2>Cost of one whole book</h2>
+<p>Averages from the finished books in your library: 5 light novels and 14 self-help or non-fiction books. Prices are US dollars from January 2027, before any free allowance.</p>
+<div class="scroll"><table><thead><tr><th class="name">Voice</th><th>Light novel<br>original</th><th>Light novel<br>+ 言い換え</th><th>Self-help<br>original</th><th>Self-help<br>+ 言い換え</th></tr></thead><tbody id="cost"></tbody></table></div>
+<p class="soft" style="margin-top:12px">Light novel: 138,000 characters, about 7 hours; with the rewrite 266,000, about 13 hours. Self-help: 88,000 characters, about 4.4 hours; with the rewrite 169,000, about 8.4 hours. Hours use the Gemini speaking speed measured here (5.6 characters a second). One reviewer saw Gemini bill about 28% more than its official rate, so its real cost may be higher. Google gives 1 million free characters a month on Chirp 3 HD, and the same on Neural2.</p>
+<p class="soft">Made 2026-12-30. Voice credits: VOICEVOX:No.7, AivisSpeech (まお), Google Cloud Text-to-Speech, Gemini API.</p>
+</main>
+<script>{
+const $=i=>document.getElementById(i);
+const KEYMAP={"A": "voicevox", "B": "chirp-f", "C": "neural2-b", "D": "aivis", "E": "gemini-m", "F": "gemini-f", "G": "chirp-m"};
+const names='<ruby>小鳥遊<rt>たかなし</rt></ruby>さんは、<ruby>東雲<rt>しののめ</rt></ruby>駅の前で、<ruby>四月一日<rt>わたぬき</rt></ruby>先輩を待っていた。「<ruby>月<rt>らいと</rt></ruby>、遅いよ」と、<ruby>小鳥遊<rt>たかなし</rt></ruby>さんが言う。<ruby>月<rt>らいと</rt></ruby>は笑って、夜空の<ruby>月<rt>つき</rt></ruby>を指さした。';
+const P=[
+['novel','Novel','恥の多い生涯を送って来ました。自分には、人間の生活というものが、見当つかないのです。自分は東北の田舎に生れましたので、汽車をはじめて見たのは、よほど大きくなってからでした。自分は停車場のブリッジを、上って、降りて、そうしてそれが線路をまたぎ越えるために造られたものだという事には全然気づかず、ただそれは停車場の構内を外国の遊戯場みたいに、複雑に楽しく、ハイカラにするためにのみ、設備せられてあるものだとばかり思っていました。','From 太宰治『人間失格』.'],
+['dialogue','Dialogue','「ねえ、先輩。私のこと、本当に覚えてないんですか？」彼女は少しだけ笑って、すぐに目をそらした。雨の音が、やけに大きく聞こえる。「……ごめん」と、俺は言った。それしか言えなかった。「謝らないでくださいよ。もう、ばか！」そう言って、彼女は傘も差さずに走り出した。','Light-novel style scene, written for this test. Listen for emotion and for the change between speech and narration.'],
+['essay','Self-help','集中力が続かないのは、意志が弱いからではありません。人間の脳は、もともと一つのことに長く集中できるようには作られていないのです。では、どうすればよいのでしょうか。答えは意外と簡単です。まず、机の上から、今日使わないものを全部なくしてください。それだけで、気が散る回数は、ぐっと減ります。','Written for this test.'],
+['names-plain','Names, as now',names,'The voice gets only the kanji, which is what the app does today. The furigana above is the correct reading.'],
+['names-fixed','Names, corrected',names,'The same sentence, with the four name readings sent to the voice.']];
+const E={'neural2-b':'Google Neural2-B (what the app uses now)','chirp-f':'Google Chirp 3 HD, Sulafat','chirp-m':'Google Chirp 3 HD, Charon','gemini-f':'Gemini 3.8 Flash TTS, Sulafat','gemini-m':'Gemini 3.8 Flash TTS, Charon','aivis':'AivisSpeech, まお おちつき (free, local)','voicevox':'VOICEVOX:No.7, 読み聞かせ (free, local)'};
+const L=[...'ABCDEFG'],KEY='voice-test-v1';let S={r:{},shown:false,p:0,sp:{}};
+try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const au=new Audio();let cur='';
+const rate=l=>S.sp[l]||1;
+const setRate=()=>{if(cur)au.defaultPlaybackRate=au.playbackRate=rate(cur[0])};
+const avg=l=>{const a=P.map(p=>S.r[l+'-'+p[0]]).filter(Boolean);return a.length?(a.reduce((x,y)=>x+y)/a.length).toFixed(1):'–'};
+const focusedSelector=()=>Object.entries(document.activeElement?.dataset||{}).map(([k,v])=>`[data-${k}="${v}"]`).join('');
+const refocus=s=>{if(s)document.querySelector(s)?.focus({preventScroll:true})};
+const draw=()=>{const p=P[S.p],focused=focusedSelector();
+$('tabs').innerHTML=P.map((q,i)=>`<button data-t="${i}" aria-pressed="${i===S.p}">${q[1]}</button>`).join('');
+$('text').innerHTML=p[2];$('note').textContent=p[3];
+$('list').innerHTML=L.map(l=>{const k=l+'-'+p[0];return `<div class="v"><b>${l}</b><button data-k="${k}">${cur===k&&!au.paused?'Pause':'Play'}</button><div><div class="bar" data-b="${k}"><i></i></div><div class="sp" role="group" aria-label="Speed for voice ${l}"><button data-v="${l}" data-d="-1" aria-label="Slower"${rate(l)<=.5?' aria-disabled="true"':''}>−</button><span>${rate(l).toFixed(1)}x</span><button data-v="${l}" data-d="1" aria-label="Faster"${rate(l)>=2?' aria-disabled="true"':''}>+</button></div>${S.shown?`<div class="who">${E[KEYMAP[l]]} · average ${avg(l)}</div>`:''}</div><div class="s" role="group" aria-label="Score for voice ${l}">${[1,2,3,4,5].map(n=>`<button data-s="${k}" data-n="${n}" aria-pressed="${S.r[k]===n}">${n}</button>`).join('')}</div></div>`}).join('');
+$('reveal').textContent=S.shown?'Hide the voices':'Reveal the voices';tick();refocus(focused)};
+const tick=()=>{const b=document.querySelector(`[data-b="${cur}"] i`);if(b)b.style.width=100*au.currentTime/(au.duration||1)+'%'};
+const play=k=>{if(cur===k&&!au.paused){au.pause();return}if(cur!==k){cur=k;au.src='audio/'+k+'.mp3'}setRate();au.play().catch(e=>{if(e.name!=='AbortError')$('msg').textContent='Could not play: '+e.message})};
+au.ontimeupdate=tick;au.onplay=au.onpause=au.onended=draw;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-k],[data-s],[data-b],[data-v]');if(!t)return;const d=t.dataset;
+if(d.t){au.pause();S.p=+d.t;save();draw()}
+if(d.k)play(d.k);
+if(d.v){S.sp[d.v]=Math.min(2,Math.max(.5,Math.round(rate(d.v)*10+ +d.d)/10));save();setRate();draw()}
+if(d.s){S.r[d.s]=S.r[d.s]===+d.n?0:+d.n;save();draw()}
+if(d.b&&d.b===cur&&au.duration){const r=t.getBoundingClientRect();au.currentTime=au.duration*(e.clientX-r.left)/r.width}});
+$('reveal').onclick=()=>{S.shown=!S.shown;save();draw()};
+$('clear').onclick=()=>{S.r={};S.shown=false;save();draw();$('msg').textContent='Scores cleared.'};
+$('copy').onclick=()=>{const t=L.map(l=>`${l} (${KEYMAP[l]}): `+P.map(p=>`${p[0]} ${S.r[l+'-'+p[0]]||'-'}`).join(', ')+`, average ${avg(l)}, speed ${rate(l).toFixed(1)}x`).join('\n');navigator.clipboard.writeText(t).then(()=>$('msg').textContent='Scores copied. Paste them to Claude.',()=>$('msg').textContent=t)};
+$('cost').innerHTML=[['AivisSpeech / VOICEVOX','$0','$0','$0','$0'],['Google Neural2 (now)','$2.21','$4.25','$1.40','$2.71'],['Google Chirp 3 HD','$4.15','$7.97','$2.63','$5.08'],['Gemini 3.8 Flash-Lite TTS','$7.58','$14.55','$4.80','$9.27'],['Gemini 3.8 Flash TTS','$11.30','$21.69','$7.16','$13.82'],['ElevenLabs v4 (not in test)','$11.07','$21.25','$7.01','$13.54']].map(r=>'<tr>'+r.map((c,i)=>`<td${i?'':' class="name"'}>${c}</td>`).join('')+'</tr>').join('');
+draw()}</script></body></html>
