@@ -22,7 +22,7 @@ describe('parseCliOptions', () => {
       outputDir: 'bookv2-furigana',
       chunkSize: 5000,
       delaySeconds: 0,
-      model: 'sonnet',
+      model: 'claude-opus-5-6',
       skipRephrase: false,
       skipExtract: false,
       skipImages: false,
@@ -81,7 +81,7 @@ describe('HELP_TEXT', () => {
     '--output-dir <dir>',
     '(default: bookv2-furigana)',
     '(default: 5000)',
-    '(default: sonnet)',
+    '(default: claude-opus-5-6)',
     '(one of all, n3; default: all)',
     '(default: DATABASE_URL, then POSTGRES_URL)',
   ])('Test_HELP_TEXT_ShowsTheSchemaDefaults %s', (expectedText) => {
