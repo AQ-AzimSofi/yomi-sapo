@@ -71,7 +71,7 @@ describe('splitIntoBlocks', () => {
     expect(splitIntoBlocks('第一章')).toEqual(['第一章']);
   });
 
-  it('Test_splitIntoBlocks_KeepsEveryCharacterButTheSpaceBetweenSentences', () => {
-    expect(splitIntoBlocks('え？　本当！　一。二。').join('')).toBe('え？本当！一。二。');
+  it('Test_splitIntoBlocks_DropsOnlyTheSpaceBetweenBlocks', () => {
+    expect(splitIntoBlocks('え？　本当！　一。　二。')).toEqual(['え？　本当！', '一。　二。']);
   });
 });

@@ -36,8 +36,8 @@ function isSentenceEnd(text: string, match: RegExpExecArray): boolean {
 
 function cutAt(text: string, ends: readonly number[]): string[] {
   return [0, ...ends]
-    .map((begin, index) => text.slice(begin, ends[index] ?? text.length).trim())
-    .filter(Boolean);
+    .map((begin, index) => text.slice(begin, ends[index]))
+    .filter((sentence) => sentence.trim() !== '');
 }
 
 function splitSentences(text: string): string[] {
@@ -51,14 +51,14 @@ function splitSentences(text: string): string[] {
   });
 }
 
-/** Cuts a paragraph into blocks of one or two sentences. Only whitespace between sentences is dropped. */
+/** Cuts a paragraph into blocks of one or two sentences. Only whitespace between blocks is dropped. */
 export function splitIntoBlocks(paragraph: string): string[] {
   return splitSentences(paragraph)
     .reduce<Block[]>((blocks, sentence) => {
       const last = blocks.at(-1);
-      const fitsInLast = last !== undefined && last.sentenceCount < MAX_SENTENCES_PER_BLOCK && last.text.length + sentence.length <= MAX_BLOCK_CHARS;
+      const fitsInLast = last !== undefined && last.sentenceCount < MAX_SENTENCES_PER_BLOCK && (last.text + sentence).trim().length <= MAX_BLOCK_CHARS;
       if (!fitsInLast) return [...blocks, { text: sentence, sentenceCount: 1 }];
       return [...blocks.slice(0, -1), { text: last.text + sentence, sentenceCount: last.sentenceCount + 1 }];
     }, [])
-    .map((block) => block.text);
+    .map((block) => block.text.trim());
 }
