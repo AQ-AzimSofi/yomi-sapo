@@ -1,24 +1,8 @@
 import { savedWordStart, type SavedWordQuery } from '@/lib/vocabulary/sourceLink';
+import { canHighlightText, shownTextNodes, shownTextRange } from './shownText';
 
 // Styled by ::highlight(saved-word) in app/globals.css.
 const SAVED_WORD_HIGHLIGHT = 'saved-word';
-
-// The text a reader sees: everything but the furigana above it.
-function shownTextNodes(node: Node): Text[] {
-  if (node instanceof Text) return [node];
-  if (node instanceof Element && node.matches('rt, rp')) return [];
-  return Array.from(node.childNodes).flatMap(shownTextNodes);
-}
-
-function shownTextRange(nodes: readonly Text[], start: number, end: number): Range {
-  const nodeStarts = nodes.map((_, index) => nodes.slice(0, index).reduce((length, node) => length + node.data.length, 0));
-  const startIndex = nodes.findIndex((node, index) => start < nodeStarts[index] + node.data.length);
-  const endIndex = nodes.findIndex((node, index) => end <= nodeStarts[index] + node.data.length);
-  const range = document.createRange();
-  range.setStart(nodes[startIndex], start - nodeStarts[startIndex]);
-  range.setEnd(nodes[endIndex], end - nodeStarts[endIndex]);
-  return range;
-}
 
 /**
  * Marks the saved word in its unit through the CSS highlight registry, which
@@ -27,7 +11,7 @@ function shownTextRange(nodes: readonly Text[], start: number, end: number): Ran
  */
 export function markSavedWord(unitIndex: number, savedWord: SavedWordQuery): () => void {
   const itemText = document.querySelector(`[data-global-index="${unitIndex}"] .head-text`);
-  if (!itemText || typeof CSS === 'undefined' || !('highlights' in CSS)) return () => {};
+  if (!itemText || !canHighlightText()) return () => {};
 
   const nodes = shownTextNodes(itemText);
   const start = savedWordStart(nodes.map((node) => node.data).join(''), savedWord);
