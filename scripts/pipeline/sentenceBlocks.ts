@@ -7,7 +7,9 @@ const LONG_SENTENCE_CHARS = 120;
 
 // Closing brackets and footnote marks after the punctuation belong to the sentence they end.
 const SENTENCE_END_PATTERN = /[。？！?!]+((?:[」』）)》〉】〟”］]|<sup>[^<]*<\/sup>|\\?\*\d+|[［[][\d０-９]+[］\]])*)/g;
-const CONTINUES_SENTENCE_PATTERN = /^(?:[、。と]|って)/;
+// Books put a full-width space after ？ and ！ even when the sentence runs on (「なぜ？　と思った」),
+// so the words that only begin with と are named: they open a new sentence.
+const CONTINUES_SENTENCE_PATTERN = /^\s*(?:[、。]|と(?!りあえず|にかく|もかく|ころ|ても|いうわけ|なり|んだ|きどき|もに)|って|っと|なんて)/;
 const OPENING_BRACKETS = '「『（(《〈【〝“［';
 const CLOSING_BRACKETS = '」』）)》〉】〟”］';
 

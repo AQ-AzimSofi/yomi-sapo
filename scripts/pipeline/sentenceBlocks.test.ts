@@ -51,6 +51,17 @@ describe('splitIntoBlocks', () => {
     expect(splitIntoBlocks('【一？】【二？】')).toEqual(['【一？】【二？】']);
   });
 
+  it('Test_splitIntoBlocks_ParticleAfterASpaceIsNotCut', () => {
+    expect(splitIntoBlocks('一。なぜ？　と思った。')).toEqual(['一。なぜ？　と思った。']);
+    expect(splitIntoBlocks('なぜ？　と思った。二。三。')).toHaveLength(2);
+    expect(splitIntoBlocks('一。二？なんて言う。三。')).toEqual(['一。二？なんて言う。', '三。']);
+  });
+
+  it('Test_splitIntoBlocks_NewSentenceStartingWithToAfterAQuestionIsCut', () => {
+    expect(splitIntoBlocks('一。なぜ？　とりあえず三。')).toHaveLength(2);
+    expect(splitIntoBlocks('一。なぜ？　ところで三。')).toHaveLength(2);
+  });
+
   it('Test_splitIntoBlocks_ClosingBracketWithoutAnOpeningOne', () => {
     expect(splitIntoBlocks('一」二。三。四。')).toEqual(['一」二。三。', '四。']);
   });
