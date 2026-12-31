@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { AudioBookStatus } from '@/app/hooks/useAudioBook';
-import { clearSpokenText, followSpokenText, markSpokenText } from '@/app/read/spokenTextMark';
+import { clearSpokenText, followSpokenText, markSpokenText, watchUnitText } from '@/app/read/spokenTextMark';
 import { spokenSpanAt, type SpokenHighlightMode } from '@/lib/audio/narrationWords';
 import type { NarrationWord } from '@/lib/types';
 
@@ -12,11 +12,11 @@ interface UseSpokenHighlightOptions {
   words: readonly NarrationWord[] | undefined;
   mode: SpokenHighlightMode;
   status: AudioBookStatus;
-  /** Seconds into the recording, or null while something else plays. */
+  /** Seconds into the recording, or null while another voice has the turn. */
   getNarrationTime: () => number | null;
   bottomInsetPx: number;
-  /** Changes when the page redraws the text, which drops the marked range. */
-  textVersion: string;
+  /** The page of the book on screen, since turning it replaces every unit. */
+  page: number;
 }
 
 /** Marks the phrase or word being read, keeps it marked on pause, and scrolls along inside long units. */
@@ -27,9 +27,8 @@ export function useSpokenHighlight({
   status,
   getNarrationTime,
   bottomInsetPx,
-  textVersion,
+  page,
 }: UseSpokenHighlightOptions): void {
-  const lastHeardRef = useRef<{ unitIndex: number; timeSecs: number } | null>(null);
   const frameRef = useRef(0);
 
   useEffect(() => {
@@ -51,19 +50,23 @@ export function useSpokenHighlight({
     };
 
     const followRecording = () => {
-      const timeSecs = getNarrationTime();
-      if (timeSecs !== null) lastHeardRef.current = { unitIndex, timeSecs };
-      draw(timeSecs);
+      draw(getNarrationTime());
       frameRef.current = requestAnimationFrame(followRecording);
     };
 
     if (status === 'playing') followRecording();
-    // A paused recording gives its element to a silent loop, so the time comes from the last frame.
-    if (status === 'paused' && lastHeardRef.current?.unitIndex === unitIndex) draw(lastHeardRef.current.timeSecs);
+    if (status === 'paused') draw(getNarrationTime());
+
+    const stopWatching = watchUnitText(unitIndex, () => {
+      if (drawn.from === null) return;
+      drawn.from = null;
+      draw(getNarrationTime());
+    });
 
     return () => {
+      stopWatching();
       cancelAnimationFrame(frameRef.current);
       clearSpokenText();
     };
-  }, [unitIndex, words, mode, status, getNarrationTime, bottomInsetPx, textVersion]);
+  }, [unitIndex, words, mode, status, getNarrationTime, bottomInsetPx, page]);
 }

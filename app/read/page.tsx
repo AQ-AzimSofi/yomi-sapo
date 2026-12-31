@@ -339,7 +339,7 @@ function ReaderContent({
     status: audioStatus,
     getNarrationTime,
     bottomInsetPx: AUDIO_BAR_INSET_PX,
-    textVersion: `${currentPage} ${showFurigana}`,
+    page: currentPage,
   });
 
   const { state: readAloud, toggle: toggleReadAloud, stop: stopReadAloud } = useReadAloud(audioSpeed);

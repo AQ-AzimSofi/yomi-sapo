@@ -6,6 +6,19 @@ const SPOKEN_TEXT_HIGHLIGHT = 'spoken-text';
 // Where the line being read lands after a scroll, as a share of the screen height.
 const FOLLOWED_LINE_POSITION = 0.3;
 
+function unitTextElement(unitIndex: number): Element | null {
+  return document.querySelector(`[data-global-index="${unitIndex}"] .head-text`);
+}
+
+/** Calls back when a unit's text is replaced (furigana, translation, AI explanation), which drops its mark. */
+export function watchUnitText(unitIndex: number, onReplaced: () => void): () => void {
+  const itemText = unitTextElement(unitIndex);
+  if (!itemText) return () => {};
+  const observer = new MutationObserver(onReplaced);
+  observer.observe(itemText, { childList: true, subtree: true, characterData: true });
+  return () => observer.disconnect();
+}
+
 export function clearSpokenText(): void {
   if (canHighlightText()) CSS.highlights.delete(SPOKEN_TEXT_HIGHLIGHT);
 }
@@ -13,11 +26,11 @@ export function clearSpokenText(): void {
 /** Marks the part of a unit being read. Returns its ranges, none when that text is not on the page. */
 export function markSpokenText(unitIndex: number, span: SpokenSpan): Range[] {
   clearSpokenText();
-  const itemText = document.querySelector(`[data-global-index="${unitIndex}"] .head-text`);
+  const itemText = unitTextElement(unitIndex);
   // A translation stands in for the original, so the word offsets do not fit it.
   if (!itemText || !canHighlightText() || itemText.querySelector('[data-translation]')) return [];
 
-  const nodes = shownTextNodes(itemText);
+  const nodes = shownTextNodes(itemText).filter((node) => !node.parentElement?.closest('[data-book-image]'));
   const text = nodes.map((node) => node.data).join('');
   const start = visibleCharacterIndex(text, span.from);
   const end = text.slice(0, visibleCharacterIndex(text, span.to)).trimEnd().length;
