@@ -1,4 +1,5 @@
 import { visibleCharacterIndex, type SpokenSpan } from '@/lib/audio/narrationWords';
+import type { PlayPart } from '@/lib/types';
 import { canHighlightText, shownTextNodes, shownTextRanges } from './shownText';
 
 // Styled by ::highlight(spoken-text) in app/globals.css.
@@ -6,13 +7,21 @@ const SPOKEN_TEXT_HIGHLIGHT = 'spoken-text';
 // Where the line being read lands after a scroll, as a share of the screen height.
 const FOLLOWED_LINE_POSITION = 0.3;
 
-function unitTextElement(unitIndex: number): Element | null {
-  return document.querySelector(`[data-global-index="${unitIndex}"] .head-text`);
+/** A unit's text being read: its original, or the やさしく text below it. */
+export interface SpokenText {
+  unitIndex: number;
+  part: PlayPart;
 }
 
-/** Calls back when a unit's text is replaced (furigana, translation, AI explanation), which drops its mark. */
-export function watchUnitText(unitIndex: number, onReplaced: () => void): () => void {
-  const itemText = unitTextElement(unitIndex);
+/** The element holding the text, or null while its page or its やさしく panel is closed. */
+function spokenTextElement({ unitIndex, part }: SpokenText): Element | null {
+  const textSelector = part === 'sub' ? '.sub-item-text' : '.head-text';
+  return document.querySelector(`[data-global-index="${unitIndex}"] ${textSelector}`);
+}
+
+/** Calls back when the text being read is replaced (furigana, translation, AI explanation), which drops its mark. */
+export function watchSpokenText(spokenText: SpokenText, onReplaced: () => void): () => void {
+  const itemText = spokenTextElement(spokenText);
   if (!itemText) return () => {};
   const observer = new MutationObserver(onReplaced);
   observer.observe(itemText, { childList: true, subtree: true, characterData: true });
@@ -24,9 +33,9 @@ export function clearSpokenText(): void {
 }
 
 /** Marks the part of a unit being read. Returns its ranges, none when that text is not on the page. */
-export function markSpokenText(unitIndex: number, span: SpokenSpan): Range[] {
+export function markSpokenText(spokenText: SpokenText, span: SpokenSpan): Range[] {
   clearSpokenText();
-  const itemText = unitTextElement(unitIndex);
+  const itemText = spokenTextElement(spokenText);
   // A translation stands in for the original, so the word offsets do not fit it.
   if (!itemText || !canHighlightText() || itemText.querySelector('[data-translation]')) return [];
 
