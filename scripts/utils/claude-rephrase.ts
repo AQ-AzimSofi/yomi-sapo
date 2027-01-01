@@ -1,11 +1,9 @@
-import { spawn } from 'node:child_process';
-import os from 'node:os';
 import path from 'node:path';
+import { runClaude } from '../shared/claudeCli';
 import { REPO_ROOT } from '../shared/repoPaths';
 
 const PROMPT_PATH = path.join(REPO_ROOT, 'scripts', 'prompts', 'claude-rephrase.md');
 const MAX_ATTEMPTS = 3;
-const CLAUDE_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_ERROR_PREVIEW_CHARS = 500;
 const NUMBERED_LINE_PATTERN = /^[[［](\d+)[\]］]\s*(.+)$/;
 
@@ -17,11 +15,6 @@ export interface ClaudeRephrase {
   attempts: number;
 }
 
-interface ClaudeReply {
-  result: string;
-  is_error: boolean;
-}
-
 interface RewriteRound {
   paragraphs: readonly string[];
   model: string;
@@ -30,10 +23,6 @@ interface RewriteRound {
   rewrites: RewritesByNumber;
   attempt: number;
   lastReply: string;
-}
-
-export function isClaudeModel(model: string): boolean {
-  return !model.startsWith('gemini');
 }
 
 export function splitParagraphs(chunk: string): string[] {
@@ -75,60 +64,6 @@ export function formatPairs(paragraphs: readonly string[], rewrites: RewritesByN
     .join('\n\n');
 }
 
-function parseReply(stdout: string): ClaudeReply | undefined {
-  try {
-    const reply = JSON.parse(stdout) as Partial<ClaudeReply>;
-    return typeof reply.result === 'string' ? (reply as ClaudeReply) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-// Runs headless Claude Code, so the rephrase uses the Claude subscription rather than an API key.
-// It starts outside the repo so the project's CLAUDE.md files stay out of the prompt.
-function runClaude(input: string, model: string, signal?: AbortSignal): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      'claude',
-      [
-        '-p',
-        '--model', model,
-        '--system-prompt-file', PROMPT_PATH,
-        '--tools', '',
-        '--strict-mcp-config',
-        '--disable-slash-commands',
-        '--no-session-persistence',
-        '--output-format', 'json',
-      ],
-      { cwd: os.tmpdir(), timeout: CLAUDE_TIMEOUT_MS, signal },
-    );
-    const stdoutChunks: Buffer[] = [];
-    const stderrChunks: Buffer[] = [];
-    child.stdout.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
-    child.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
-    child.on('error', reject);
-    child.on('close', (exitCode) => {
-      const stdout = Buffer.concat(stdoutChunks).toString('utf8');
-      if (exitCode !== 0) {
-        const details = parseReply(stdout)?.result || stdout || Buffer.concat(stderrChunks).toString('utf8');
-        reject(new Error(`claude -p exited with ${exitCode}: ${details.slice(0, MAX_ERROR_PREVIEW_CHARS)}`));
-        return;
-      }
-      const reply = parseReply(stdout);
-      if (!reply) {
-        reject(new Error(`claude -p printed something other than its JSON reply: ${stdout.slice(0, MAX_ERROR_PREVIEW_CHARS)}`));
-        return;
-      }
-      if (reply.is_error) {
-        reject(new Error(`claude -p failed: ${reply.result.slice(0, MAX_ERROR_PREVIEW_CHARS)}`));
-        return;
-      }
-      resolve(reply.result);
-    });
-    child.stdin.end(input, 'utf8');
-  });
-}
-
 async function collectRewrites(round: RewriteRound): Promise<RewriteRound> {
   const pendingNumbers = round.paragraphs
     .map((_, index) => index + 1)
@@ -139,7 +74,12 @@ async function collectRewrites(round: RewriteRound): Promise<RewriteRound> {
   if (round.attempt > 1) {
     console.log(`    Asking again for ${pendingNumbers.length} skipped paragraph(s) (attempt ${round.attempt}/${MAX_ATTEMPTS})...`);
   }
-  const response = await runClaude(numberParagraphs(round.paragraphs, withPrecedingNumbers(pendingNumbers)), round.model, round.signal);
+  const response = await runClaude({
+    model: round.model,
+    stdin: numberParagraphs(round.paragraphs, withPrecedingNumbers(pendingNumbers)),
+    extraArgs: ['--system-prompt-file', PROMPT_PATH, '--output-format', 'json'],
+    signal: round.signal,
+  });
   const found = parseRewrites(response, new Set(pendingNumbers));
   return collectRewrites({
     ...round,
