@@ -11,9 +11,10 @@ Offline tools for preparing books, narration and the database. None of them run 
 | `core/extract-ruby-smart.py` | Pipeline step 1: the ruby registry (vocabulary index). `extract-ruby-smart.py <book.epub> --out <book folder>/ruby-registry.json`; the folder name becomes the registry's `bookTitle`, and it exits non-zero without writing when the EPUB cannot be read |
 | `core/add-furigana-to-text.py` | Furigana for the rephrased text (pipeline step 3) and for OCR text |
 | `core/furigana_helper.py` | MeCab furigana generation shared by the three scripts above |
+| `shared/claudeCli.ts` | Runs `claude -p` for the rephraser and the OCR |
 | `utils/claude-rephrase.ts`, `prompts/claude-rephrase.md` | The Claude rephraser: runs `claude -p` with the prompt file as its system prompt |
 | `utils/rephrase-output.ts` | Parses a Gemini reply and aligns it with the source chunk |
-| `ocr/ocr-pages.ts` | OCRs a folder of page images into text with Gemini, for books with no EPUB (`--help` lists its options and their defaults) |
+| `ocr/ocr-pages.ts` | OCRs a folder of page images into text, for books with no EPUB. Claude Opus by default, through `claude -p` on the Claude subscription; `--model gemini-3.5-flash` uses the Gemini API (`--help` lists its options and their defaults) |
 | `kindle/page-turner.ts` | Turns Kindle Cloud Reader pages and saves screenshots, see [kindle/README.md](./kindle/README.md) |
 | `covers/fetch-covers.py` | Collects book covers for the BookCovers bucket, see "Book Covers" in the root README |
 | `audio/` | Audiobook narration, see [Audiobook Narration](#audiobook-narration-audio) |
