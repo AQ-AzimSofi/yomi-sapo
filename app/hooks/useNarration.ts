@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { toBookKey, type BookRef } from '@/lib/books/bookRef';
 import { ApiError, fetchNarration } from '@/lib/api/client';
-import { parseNarrationWords } from '@/lib/audio/narrationWords';
-import type { NarrationCue, NarrationManifest } from '@/lib/types';
+import { parseCue, parseSubCues } from '@/lib/audio/narrationCues';
+import type { NarrationManifest } from '@/lib/types';
 
 export interface NarrationLoad {
   manifest: NarrationManifest | null;
@@ -13,22 +13,12 @@ export interface NarrationLoad {
 
 const ABSENT: NarrationLoad = { manifest: null, error: null };
 
-function parseCue(value: unknown): NarrationCue | null {
-  if (!value || typeof value !== 'object') return null;
-  const { start, end, words } = value as Record<string, unknown>;
-  if (typeof start !== 'number' || typeof end !== 'number') return null;
-  if (!isFinite(start) || !isFinite(end)) return null;
-  if (start < 0 || end <= start) return null;
-  const parsedWords = parseNarrationWords(words);
-  return parsedWords ? { start, end, words: parsedWords } : { start, end };
-}
-
 function parseManifest(value: unknown, bookKey: string): NarrationManifest | null {
   if (!value || typeof value !== 'object') {
     console.error(`Narration manifest is not an object: ${bookKey}`);
     return null;
   }
-  const { audioUrl, unitCount, cues } = value as Record<string, unknown>;
+  const { audioUrl, unitCount, cues, subCues } = value as Record<string, unknown>;
   if (typeof audioUrl !== 'string' || !audioUrl) {
     console.error(`Narration manifest has no audioUrl: ${bookKey}`);
     return null;
@@ -57,7 +47,7 @@ function parseManifest(value: unknown, bookKey: string): NarrationManifest | nul
     console.error(`Narration manifest covers no units: ${bookKey}`);
     return null;
   }
-  return { audioUrl, unitCount, cues: parsed };
+  return { audioUrl, unitCount, cues: parsed, subCues: parseSubCues(subCues, unitCount) };
 }
 
 /**

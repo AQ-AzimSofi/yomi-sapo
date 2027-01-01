@@ -19,6 +19,8 @@ interface AudioPlayerBarProps {
   speed: number;
   keyboardMode: boolean;
   hasNarration: boolean;
+  /** Whether the recording also reads the やさしく text. */
+  hasSubNarration: boolean;
   playbackError: string | null;
   onTogglePlay: () => void;
   onPrev: () => void;
@@ -90,6 +92,7 @@ export default function AudioPlayerBar({
   speed,
   keyboardMode,
   hasNarration,
+  hasSubNarration,
   playbackError,
   onTogglePlay,
   onPrev,
@@ -104,6 +107,7 @@ export default function AudioPlayerBar({
   const progressPercent = total > 0 ? (position / total) * 100 : 0;
   const isPlaying = status === 'playing';
   const isLoading = status === 'loading';
+  const playsNarration = contentMode === 'sub' ? hasSubNarration : hasNarration;
 
   const [speedOpen, setSpeedOpen] = useState(false);
   const speedRef = useRef<HTMLDivElement | null>(null);
@@ -252,9 +256,9 @@ export default function AudioPlayerBar({
           >
             {playbackError}
           </span>
-        ) : hasNarration && contentMode !== 'sub' && (
+        ) : playsNarration && (
           <span
-            title="オーディオブックの朗読を再生しています。やさしい文は音声合成のままです。"
+            title={`オーディオブックの朗読を再生しています。${hasSubNarration ? '' : 'やさしい文は音声合成のままです。'}`}
             style={{
               fontSize: 12,
               fontWeight: 700,

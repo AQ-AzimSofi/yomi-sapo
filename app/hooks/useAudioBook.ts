@@ -2,15 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_KEYS, TTS_CONFIG, type TTSVoiceGender } from '@/lib/constants';
-import type { AudioBookContentMode, NarrationCue, NarrationManifest, PlayableUnit } from '@/lib/types';
+import type { AudioBookContentMode, NarrationCue, NarrationManifest, PlayableUnit, PlayPart } from '@/lib/types';
 import { cleanTextForTTS } from '@/lib/utils/ttsTextCleaner';
 import { fetchTTS } from '@/lib/utils/ttsCache';
+import { cueOfPart } from '@/lib/audio/narrationCues';
 import { canPlayThroughInto } from '@/lib/audio/narrationHandoff';
 import { buildSilentWavDataUrl, holdWithSilence, restoreHeldAudio, type HeldAudio } from '@/lib/audio/silentHold';
 
 export type AudioBookStatus = 'idle' | 'loading' | 'playing' | 'paused';
 
-type PlayPart = 'main' | 'sub';
 interface PlayStep {
   index: number;
   part: PlayPart;
@@ -126,6 +126,7 @@ export function useAudioBook({
 }: UseAudioBookOptions) {
   const [status, setStatus] = useState<AudioBookStatus>('idle');
   const [index, setIndex] = useState(-1);
+  const [part, setPart] = useState<PlayPart>('main');
   const [cursor, setCursor] = useState(-1);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [narrationDisabled, setNarrationDisabled] = useState(false);
@@ -165,6 +166,10 @@ export function useAudioBook({
   // no longer being played, so the player must not claim narration in either case.
   const hasNarration = useMemo(
     () => !narrationDisabled && Boolean(narration?.cues.some(Boolean)),
+    [narration, narrationDisabled]
+  );
+  const hasSubNarration = useMemo(
+    () => !narrationDisabled && Boolean(narration?.subCues?.some(Boolean)),
     [narration, narrationDisabled]
   );
 
@@ -236,6 +241,11 @@ export function useAudioBook({
     setIndex(next);
   }, []);
 
+  const updatePart = useCallback((next: PlayPart) => {
+    phaseRef.current = next;
+    setPart(next);
+  }, []);
+
   const setStartCursor = useCallback((unitIndex: number) => {
     cursorRef.current = unitIndex;
     setCursor(unitIndex);
@@ -298,8 +308,8 @@ export function useAudioBook({
   }, [releaseNarrationAudio]);
 
   const cueForStep = useCallback((step: PlayStep): NarrationCue | null => {
-    if (step.part !== 'main' || narrationDisabledRef.current) return null;
-    return narrationRef.current?.cues[step.index] ?? null;
+    if (narrationDisabledRef.current) return null;
+    return cueOfPart(narrationRef.current, step);
   }, []);
 
   const prefetch = useCallback((step: PlayStep) => {
@@ -489,7 +499,7 @@ export function useAudioBook({
 
     const token = ++playTokenRef.current;
     isAutoRef.current = isAuto;
-    phaseRef.current = step.part;
+    updatePart(step.part);
     updateIndex(step.index);
     updateStatus('loading');
 
@@ -561,7 +571,7 @@ export function useAudioBook({
     consecutiveFailuresRef.current = 0;
     clearStartCursor();
     prefetch(step);
-  }, [advanceAfter, clearStartCursor, cueForStep, detachAudio, playNarration, prefetch, releaseHold, skipOrEndOnFailure, updateIndex, updateStatus]);
+  }, [advanceAfter, clearStartCursor, cueForStep, detachAudio, playNarration, prefetch, releaseHold, skipOrEndOnFailure, updateIndex, updatePart, updateStatus]);
 
   useEffect(() => { playStepRef.current = playStep; }, [playStep]);
 
@@ -625,12 +635,12 @@ export function useAudioBook({
     detachAudio();
     emptyTtsAudio();
     isAutoRef.current = false;
-    phaseRef.current = 'main';
+    updatePart('main');
     updateIndex(-1);
     clearStartCursor();
     setPlaybackError(null);
     updateStatus('idle');
-  }, [clearStartCursor, detachAudio, emptyTtsAudio, updateIndex, updateStatus]);
+  }, [clearStartCursor, detachAudio, emptyTtsAudio, updateIndex, updatePart, updateStatus]);
 
   const togglePlayPause = useCallback(() => {
     if (statusRef.current === 'loading') return;
@@ -692,7 +702,7 @@ export function useAudioBook({
     detachAudio();
     emptyTtsAudio();
     isAutoRef.current = false;
-    phaseRef.current = 'main';
+    updatePart('main');
     indexRef.current = -1;
     cursorRef.current = -1;
     statusRef.current = 'idle';
@@ -700,7 +710,7 @@ export function useAudioBook({
     setCursor(-1);
     setPlaybackError(null);
     setStatus('idle');
-  }, [units, detachAudio, emptyTtsAudio]);
+  }, [units, detachAudio, emptyTtsAudio, updatePart]);
 
   useEffect(() => {
     return () => {
@@ -715,10 +725,12 @@ export function useAudioBook({
   return {
     status,
     index,
+    part,
     cursor,
     total: units.length,
     speed,
     hasNarration,
+    hasSubNarration,
     playbackError,
     togglePlayPause,
     pause,
