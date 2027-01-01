@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isClaudeModel } from '../utils/claude-rephrase';
+import { isClaudeModel } from '../shared/claudeCli';
 import { writeFileAtomic, type WriteFile } from '../shared/atomicFile';
 import { createKeyPool } from '../shared/geminiKeyPool';
 import { runWorkerPool } from '../shared/workerPool';

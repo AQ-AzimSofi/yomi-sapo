@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatPairs, isClaudeModel, numberParagraphs, parseRewrites, rephraseWithClaude, splitParagraphs, withPrecedingNumbers } from './claude-rephrase';
+import { formatPairs, numberParagraphs, parseRewrites, rephraseWithClaude, splitParagraphs, withPrecedingNumbers } from './claude-rephrase';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 
@@ -60,16 +60,6 @@ describe('rephraseWithClaude', () => {
 
     expect(spawn).toHaveBeenCalledWith('claude', expect.any(Array), expect.objectContaining({ signal: stopController.signal }));
     await expect(rephrasing).rejects.toMatchObject({ name: 'AbortError' });
-  });
-});
-
-describe('isClaudeModel', () => {
-  it('Test_isClaudeModel_ClaudeAlias', () => {
-    expect(isClaudeModel('sonnet')).toBe(true);
-  });
-
-  it('Test_isClaudeModel_GeminiModel', () => {
-    expect(isClaudeModel('gemini-3-flash-preview')).toBe(false);
   });
 });
 
