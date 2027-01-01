@@ -36,6 +36,7 @@ import { useAudioBook } from '@/app/hooks/useAudioBook';
 import { useMediaSession } from '@/app/hooks/useMediaSession';
 import { useGlassesLink } from '@/app/hooks/useGlassesLink';
 import type { GlassesCommand } from '@/lib/glasses/glassesLink';
+import { cueOfPart } from '@/lib/audio/narrationCues';
 import { useNarration } from '@/app/hooks/useNarration';
 import { useSpokenHighlight } from '@/app/hooks/useSpokenHighlight';
 import { useReadAloud } from '@/app/hooks/useReadAloud';
@@ -311,10 +312,12 @@ function ReaderContent({
   const {
     status: audioStatus,
     index: audioIndex,
+    part: audioPart,
     cursor: audioStartCursor,
     total: audioTotal,
     speed: audioSpeed,
     hasNarration,
+    hasSubNarration,
     playbackError,
     togglePlayPause,
     next: audioNext,
@@ -334,7 +337,8 @@ function ReaderContent({
 
   useSpokenHighlight({
     unitIndex: audioIndex,
-    words: narration?.cues[audioIndex]?.words,
+    part: audioPart,
+    words: cueOfPart(narration, { index: audioIndex, part: audioPart })?.words,
     mode: spokenHighlight,
     status: audioStatus,
     getNarrationTime,
@@ -920,6 +924,7 @@ function ReaderContent({
           speed={audioSpeed}
           keyboardMode={keyboardMode}
           hasNarration={hasNarration}
+          hasSubNarration={hasSubNarration}
           playbackError={playbackError ?? narrationLoadError}
           onTogglePlay={togglePlayPause}
           onPrev={audioPrev}

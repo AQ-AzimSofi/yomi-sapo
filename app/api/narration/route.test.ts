@@ -17,7 +17,7 @@ vi.mock('@/lib/db/narrationQueries.sql', () => ({ getNarration: vi.fn() }));
 
 const OWNER_HEADERS = await ownerSessionHeaders();
 const BOOK = { directory: 'bookv2-furigana', fileName: '自分を否定しない習慣' };
-const NARRATION_ROW = { audio_key: 'jibun.m4a', unit_count: 2, cues: [{ start: 0, end: 1.5 }, null] };
+const NARRATION_ROW = { audio_key: 'jibun.m4a', unit_count: 2, cues: [{ start: 0, end: 1.5 }, null], sub_cues: [{ start: 9, end: 10 }, null] };
 
 function narrationRequest(query: string): Request {
   return new Request(`http://localhost/api/narration?${query}`, { headers: OWNER_HEADERS });
@@ -46,6 +46,7 @@ describe('GET /api/narration', () => {
       audioUrl: 'https://narration-audio.s3/jibun.m4a?X-Amz-Signature=abc',
       unitCount: 2,
       cues: [{ start: 0, end: 1.5 }, null],
+      subCues: [{ start: 9, end: 10 }, null],
     });
     expect(getNarration).toHaveBeenCalledWith(BOOK.fileName, BOOK.directory);
     const [, command, options] = vi.mocked(getSignedUrl).mock.calls[0];

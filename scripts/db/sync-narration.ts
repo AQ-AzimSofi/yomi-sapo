@@ -28,19 +28,28 @@ function readArg(name: string): string | null {
   return value;
 }
 
-function parseBuild(path: string): { unitCount: number; cues: (NarrationCue | null)[] } {
+interface NarrationBuild {
+  unitCount: number;
+  cues: (NarrationCue | null)[];
+  subCues: (NarrationCue | null)[] | null;
+}
+
+function parseBuild(path: string): NarrationBuild {
   const parsed: unknown = JSON.parse(fs.readFileSync(path, 'utf8'));
   if (!parsed || typeof parsed !== 'object') {
     throw new Error(`${path} is not an object.`);
   }
-  const { unitCount, cues } = parsed as Record<string, unknown>;
+  const { unitCount, cues, subCues = null } = parsed as Record<string, unknown>;
   if (typeof unitCount !== 'number' || !Number.isInteger(unitCount) || unitCount <= 0) {
     throw new Error(`${path} has no usable unitCount.`);
   }
   if (!Array.isArray(cues) || cues.length !== unitCount) {
     throw new Error(`${path} declares ${unitCount} units but has ${Array.isArray(cues) ? cues.length : 0} cues.`);
   }
-  return { unitCount, cues: cues as (NarrationCue | null)[] };
+  if (subCues !== null && (!Array.isArray(subCues) || subCues.length !== unitCount)) {
+    throw new Error(`${path} has subCues that do not match its ${unitCount} units.`);
+  }
+  return { unitCount, cues: cues as (NarrationCue | null)[], subCues: subCues as (NarrationCue | null)[] | null };
 }
 
 async function main(): Promise<void> {
@@ -53,14 +62,15 @@ async function main(): Promise<void> {
     throw new Error('Usage: --manifest <file> --audio-key <key> --directory <dir> --file-name <name>');
   }
 
-  const { unitCount, cues } = parseBuild(manifestPath);
-  await upsertNarration({ fileName, directory, audioKey, unitCount, cues });
+  const { unitCount, cues, subCues } = parseBuild(manifestPath);
+  await upsertNarration({ fileName, directory, audioKey, unitCount, cues, subCues });
 
   const covered = cues.filter(Boolean).length;
   console.log(`synced ${directory}/${fileName}`);
   console.log(`  audio key : ${audioKey}`);
   console.log(`  units     : ${unitCount}`);
   console.log(`  covered   : ${covered} (${((covered / unitCount) * 100).toFixed(1)}%)`);
+  console.log(`  やさしく  : ${subCues?.filter(Boolean).length ?? 0}`);
 }
 
 if (isEntryPoint(import.meta.url)) {

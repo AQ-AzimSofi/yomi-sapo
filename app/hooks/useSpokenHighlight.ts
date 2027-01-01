@@ -2,13 +2,15 @@
 
 import { useEffect, useRef } from 'react';
 import type { AudioBookStatus } from '@/app/hooks/useAudioBook';
-import { clearSpokenText, followSpokenText, markSpokenText, watchUnitText } from '@/app/read/spokenTextMark';
+import { clearSpokenText, followSpokenText, markSpokenText, watchSpokenText } from '@/app/read/spokenTextMark';
 import { spokenSpanAt, type SpokenHighlightMode } from '@/lib/audio/narrationWords';
-import type { NarrationWord } from '@/lib/types';
+import type { NarrationWord, PlayPart } from '@/lib/types';
 
 interface UseSpokenHighlightOptions {
   unitIndex: number;
-  /** The unit's word times, absent when the recording has none for it. */
+  /** Which text of the unit is being read. */
+  part: PlayPart;
+  /** That text's word times, absent when the recording has none for it. */
   words: readonly NarrationWord[] | undefined;
   mode: SpokenHighlightMode;
   status: AudioBookStatus;
@@ -22,6 +24,7 @@ interface UseSpokenHighlightOptions {
 /** Marks the phrase or word being read, keeps it marked on pause, and scrolls along inside long units. */
 export function useSpokenHighlight({
   unitIndex,
+  part,
   words,
   mode,
   status,
@@ -44,7 +47,7 @@ export function useSpokenHighlight({
         clearSpokenText();
         return;
       }
-      const ranges = markSpokenText(unitIndex, span);
+      const ranges = markSpokenText({ unitIndex, part }, span);
       if (status === 'playing') followSpokenText(drawn.ranges, ranges, bottomInsetPx);
       drawn.ranges = ranges;
     };
@@ -57,7 +60,7 @@ export function useSpokenHighlight({
     if (status === 'playing') followRecording();
     if (status === 'paused') draw(getNarrationTime());
 
-    const stopWatching = watchUnitText(unitIndex, () => {
+    const stopWatching = watchSpokenText({ unitIndex, part }, () => {
       if (drawn.from === null) return;
       drawn.from = null;
       draw(getNarrationTime());
@@ -68,5 +71,5 @@ export function useSpokenHighlight({
       cancelAnimationFrame(frameRef.current);
       clearSpokenText();
     };
-  }, [unitIndex, words, mode, status, getNarrationTime, bottomInsetPx, page]);
+  }, [unitIndex, part, words, mode, status, getNarrationTime, bottomInsetPx, page]);
 }

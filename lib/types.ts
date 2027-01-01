@@ -26,6 +26,9 @@ export interface NarrationCue {
   words?: NarrationWord[];
 }
 
+// 読み上げるのが原文（main）か、やさしい文（sub）か
+export type PlayPart = 'main' | 'sub';
+
 // 朗読中の単語。offset は表示される本文の文字位置（空白とふりがなは数えない）、
 // startSecs は音源の先頭からの秒数、startsPhrase は文節の先頭なら 1
 export type NarrationWord = [offset: number, startSecs: number, startsPhrase: 0 | 1];
@@ -40,6 +43,8 @@ export interface NarrationManifest {
   audioUrl: string;
   unitCount: number;
   cues: (NarrationCue | null)[];
+  // やさしい文の再生区間。同じ音源の別の位置を指す。朗読が原文だけなら null
+  subCues: (NarrationCue | null)[] | null;
 }
 
 // Book metadata types (from EPUB converter JSON)

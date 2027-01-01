@@ -80,6 +80,7 @@ const TABLE_STATEMENTS: readonly string[] = [
     cues JSONB NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    sub_cues JSONB,
     UNIQUE (file_name, directory)
   )`,
 
@@ -115,6 +116,12 @@ const TABLE_STATEMENTS: readonly string[] = [
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (directory, book_name, kanji)
   )`,
+];
+
+// Columns added after the move to DSQL, applied on both databases. They take no DEFAULT (see below).
+const ADDED_COLUMN_STATEMENTS: readonly string[] = [
+  // Apart from cues, because DSQL stores at most 1 MiB per value and both lists can carry word times.
+  `ALTER TABLE narration ADD COLUMN IF NOT EXISTS sub_cues JSONB`,
 ];
 
 // Brings tables an older schema created on PostgreSQL up to date. A DSQL database starts from
@@ -156,6 +163,6 @@ const INDEX_STATEMENTS: readonly string[] = [
  * does not exist yet, so running them again changes nothing.
  */
 export function schemaStatementsFor(kind: DatabaseKind): readonly string[] {
-  if (kind === 'dsql') return [...TABLE_STATEMENTS, ...INDEX_STATEMENTS];
-  return [...TABLE_STATEMENTS, ...POSTGRES_UPGRADE_STATEMENTS, ...INDEX_STATEMENTS];
+  if (kind === 'dsql') return [...TABLE_STATEMENTS, ...ADDED_COLUMN_STATEMENTS, ...INDEX_STATEMENTS];
+  return [...TABLE_STATEMENTS, ...POSTGRES_UPGRADE_STATEMENTS, ...ADDED_COLUMN_STATEMENTS, ...INDEX_STATEMENTS];
 }
