@@ -10,6 +10,7 @@ const NARRATION = {
   audioKey: 'ほん.m4a',
   unitCount: 2,
   cues: [{ start: 0, end: 1.5 }, null],
+  subCues: [{ start: 9, end: 10 }, null],
 };
 
 function runTransactionsOn(transaction: ReturnType<typeof vi.fn>): void {
@@ -39,5 +40,15 @@ describe('upsertNarration', () => {
     await upsertNarration(NARRATION);
 
     expect(transaction.mock.calls[0]).toContain(JSON.stringify(NARRATION.cues));
+    expect(transaction.mock.calls[0]).toContain(JSON.stringify(NARRATION.subCues));
+  });
+
+  it('stores NULL when only the original was recorded', async () => {
+    const transaction = vi.fn().mockResolvedValue([]);
+    runTransactionsOn(transaction);
+
+    await upsertNarration({ ...NARRATION, subCues: null });
+
+    expect(transaction.mock.calls[0]).toContain(null);
   });
 });

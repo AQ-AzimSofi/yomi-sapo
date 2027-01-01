@@ -161,7 +161,9 @@ Notes:
   paragraph both slip through. Rebuild whenever you re-process a book
 - Requires `ffmpeg` and `ffprobe` on PATH, and the container must have chapter marks
 - Manifest cue indices are `PlayableUnit.globalIndex`; `null` falls back to TTS
-- Rephrased text has no recording, so `sub` playback stays on TTS
+- A manifest may also carry `subCues`, one cue or `null` per unit for the やさしく text. They
+  point into the same recording, so both readings go in one audio file. Without them, and
+  for every `null`, `sub` playback stays on TTS. `build-narration.ts` does not write them
 - A cue may carry `words`, a list of `[offset, startSecs, startsPhrase]`. With it the
   reader marks the phrase or word being read; without it only the paragraph is marked.
   `offset` counts the visible characters (Unicode code points) before the word in the

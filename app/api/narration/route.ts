@@ -49,5 +49,6 @@ export const GET = withAuth('owner', async (request) => {
     audioUrl,
     unitCount: narration.unit_count,
     cues: narration.cues,
+    subCues: narration.sub_cues,
   });
 });
