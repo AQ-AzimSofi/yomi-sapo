@@ -1,13 +1,16 @@
 #!/usr/bin/env npx tsx
 /**
- * OCR a folder of book page images into plain text with Gemini.
+ * OCR a folder of book page images into plain text with Claude or Gemini.
  *
  * Each image is transcribed once and cached as a text file, so rerunning on a folder that
  * is still growing (kindle/page-turner.ts --screenshot-dir) only sends the new pages.
  * Every run then joins all cached pages into one text file, one paragraph per line with a
  * blank line between paragraphs.
  *
- * Requests go to the free GEMINI_API_KEY* keys first. GEMINI_API_KEY_PAID is used only once
+ * A Claude model (the default) runs through `claude -p` on the Claude subscription. When several pages
+ * in a row fail, as they do at the usage limit, the run stops; rerun it to continue.
+ *
+ * With a gemini-* model, requests go to the free GEMINI_API_KEY* keys first. GEMINI_API_KEY_PAID is used only once
  * every free key has run out of its daily quota for the model or been rejected.
  * Rate limits, server errors and blocked replies are retried; other request errors fail the page at once.
  *
@@ -34,7 +37,7 @@ import { CONTINUATION_MARKER, findStrayMarker } from './page-markers';
 import { isEntryPoint } from '../shared/entryPoint';
 import { formatHelp, isHelpRequested, numberFlag, parseCommandLine, textFlag } from '../shared/cliSchema';
 import { loadRepoEnv } from '../shared/repoPaths';
-import { AI_MODELS } from '../../lib/constants';
+import { isClaudeModel, runClaude } from '../shared/claudeCli';
 import {
   PAID_API_KEY_ENV_NAME,
   createKeyPool,
@@ -54,6 +57,9 @@ const MIME_TYPE_BY_EXTENSION: Record<string, string> = {
 };
 const MAX_ATTEMPTS = 4;
 const MAX_RETRY_WAIT_SECS = 30;
+const CLAUDE_CONCURRENCY = 4;
+// One page can fail on its own; this many in a row means a usage limit or a sign-in problem.
+const MAX_CONSECUTIVE_CLAUDE_FAILURES = 3;
 
 const NO_TEXT_MARKER = '<<NO_TEXT>>';
 const FIGURE_MARKER_START = '<<FIGURE';
@@ -87,9 +93,21 @@ interface CliOptions {
   concurrency?: number;
 }
 
-interface OcrContext {
+interface Transcriber {
+  transcribePage: (job: PageJob) => Promise<string>;
+  concurrency: number;
+  maxConsecutiveFailures: number;
+  description: string;
+}
+
+interface GeminiContext {
   keyPool: KeyPool;
   model: string;
+  imageDir: string;
+}
+
+interface OcrContext {
+  transcriber: Transcriber;
   imageDir: string;
   pagesDir: string;
   figuresDir: string;
@@ -126,19 +144,19 @@ export const OCR_FLAGS = {
     defaultLabel: '<image-dir>-ocr, next to the image folder',
     description: 'Where the page texts, figures and joined text go',
   }),
-  model: textFlag({ name: 'model', valueName: 'name', defaultValue: AI_MODELS.GEMINI_3_5_FLASH, description: 'Gemini model' }),
+  model: textFlag({ name: 'model', valueName: 'name', defaultValue: 'claude-opus-5-6', description: 'Claude model (an id or an alias such as opus) or a gemini-* model' }),
   concurrency: numberFlag({
     name: 'concurrency',
     valueName: 'n',
     isInteger: true,
     min: 1,
-    defaultLabel: 'one per free key',
+    defaultLabel: `${CLAUDE_CONCURRENCY} for Claude, one per free key for Gemini`,
     description: 'Pages transcribed at once',
   }),
 };
 
 export const HELP_TEXT = formatHelp(OCR_FLAGS, {
-  summary: 'OCR a folder of book page images into plain text with Gemini',
+  summary: 'OCR a folder of book page images into plain text with Claude or Gemini',
   usage: ['npx tsx scripts/ocr/ocr-pages.ts <image-dir> [options]'],
 });
 
@@ -173,7 +191,34 @@ function pageTextPath(pagesDir: string, imageName: string): string {
   return path.join(pagesDir, `${path.parse(imageName).name}.txt`);
 }
 
-async function transcribeImage(client: GoogleGenAI, model: string, imagePath: string): Promise<string> {
+function readTranscript(reply: string): string {
+  const transcript = reply.trim();
+  return transcript === NO_TEXT_MARKER ? '' : transcript;
+}
+
+/** One stream-json user message: the only claude -p input format that carries an image. */
+export function formatPageMessage(imageBase64: string, mimeType: string): string {
+  const content = [
+    { type: 'image', source: { type: 'base64', media_type: mimeType, data: imageBase64 } },
+    { type: 'text', text: 'このページを書き起こしてください。' },
+  ];
+  return `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
+}
+
+async function transcribeWithClaude(model: string, imagePath: string): Promise<string> {
+  const imageBase64 = (await readFile(imagePath)).toString('base64');
+  const mimeType = MIME_TYPE_BY_EXTENSION[path.extname(imagePath).toLowerCase()];
+  const reply = await runClaude({
+    model,
+    stdin: formatPageMessage(imageBase64, mimeType),
+    // claude -p accepts stream-json input only with stream-json output, which in turn needs --verbose.
+    extraArgs: ['--system-prompt', OCR_PROMPT, '--effort', 'low', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'],
+  });
+  if (!reply.trim()) throw new Error('empty response from claude -p');
+  return readTranscript(reply);
+}
+
+async function transcribeWithGemini(client: GoogleGenAI, model: string, imagePath: string): Promise<string> {
   const imageBase64 = (await readFile(imagePath)).toString('base64');
   const mimeType = MIME_TYPE_BY_EXTENSION[path.extname(imagePath).toLowerCase()];
   const response = await client.models.generateContent({
@@ -185,29 +230,48 @@ async function transcribeImage(client: GoogleGenAI, model: string, imagePath: st
   const transcript = answerParts.map((part) => part.text).join('').trim();
   // A page with no text answers NO_TEXT_MARKER, so an empty reply means the request was blocked (e.g. RECITATION).
   if (!transcript) throw new Error(`empty response (finishReason: ${response.candidates?.[0]?.finishReason ?? 'unknown'})`);
-  return transcript === NO_TEXT_MARKER ? '' : transcript;
+  return readTranscript(transcript);
 }
 
-async function transcribePage(context: OcrContext, job: PageJob, attemptNumber = 1): Promise<string> {
+async function transcribePageWithGemini(context: GeminiContext, job: PageJob, attemptNumber = 1): Promise<string> {
   // Each retry moves to the next key, so one key's transient errors do not sink the page.
   const key = pickKey(context.keyPool, job.keyIndex + attemptNumber - 1);
   if (!key) throw new Error(`no usable free key left for ${context.model} and ${PAID_API_KEY_ENV_NAME} is not set`);
   try {
-    return await transcribeImage(key.client, context.model, path.join(context.imageDir, job.imageName));
+    return await transcribeWithGemini(key.client, context.model, path.join(context.imageDir, job.imageName));
   } catch (error) {
     const isFreeKey = key !== context.keyPool.paidKey;
     const unusableKeyReason = isFreeKey ? describeUnusableKey(error, context.model) : undefined;
     if (unusableKeyReason) {
       retireKey(context.keyPool, key, unusableKeyReason);
-      return transcribePage(context, job, attemptNumber);
+      return transcribePageWithGemini(context, job, attemptNumber);
     }
     const isLastAttempt = attemptNumber >= MAX_ATTEMPTS;
     if (isLastAttempt || !isRetryable(error)) throw error;
     const waitSecs = Math.min(MAX_RETRY_WAIT_SECS, attemptNumber * 10);
     console.log(`  ${job.imageName}: attempt ${attemptNumber} failed (${describeError(error)}), retrying in ${waitSecs}s`);
     await sleep(waitSecs * 1000);
-    return transcribePage(context, job, attemptNumber + 1);
+    return transcribePageWithGemini(context, job, attemptNumber + 1);
   }
+}
+
+function createTranscriber({ model, imageDir, concurrency }: CliOptions): Transcriber {
+  if (isClaudeModel(model)) {
+    return {
+      transcribePage: (job) => transcribeWithClaude(model, path.join(imageDir, job.imageName)),
+      concurrency: concurrency ?? CLAUDE_CONCURRENCY,
+      maxConsecutiveFailures: MAX_CONSECUTIVE_CLAUDE_FAILURES,
+      description: 'claude -p',
+    };
+  }
+  const keyPool = createKeyPool();
+  const paidKeyNote = keyPool.paidKey ? `, ${PAID_API_KEY_ENV_NAME} as fallback` : '';
+  return {
+    transcribePage: (job) => transcribePageWithGemini({ keyPool, model, imageDir }, job),
+    concurrency: concurrency ?? Math.max(keyPool.freeKeys.length, 1),
+    maxConsecutiveFailures: Infinity,
+    description: `${keyPool.freeKeys.length} free key(s)${paidKeyNote}`,
+  };
 }
 
 function parseFigureBox(markerLine: string): FigureBox {
@@ -253,18 +317,23 @@ async function saveFigures(transcript: string, imagePath: string, figuresDir: st
   return savedLines.join('\n');
 }
 
-/** Returns the names of the images that could not be transcribed. */
-async function transcribePages(context: OcrContext, imageNames: string[], concurrency: number): Promise<string[]> {
+/** Returns the names of the images left without a transcript: failed, or not started because the run stopped. */
+export async function transcribePages(context: OcrContext, imageNames: string[]): Promise<string[]> {
   const queue: PageJob[] = imageNames.map((imageName, keyIndex) => ({ imageName, keyIndex }));
   const finishedImageNames: string[] = [];
   const failedImageNames: string[] = [];
+  const { concurrency, maxConsecutiveFailures } = context.transcriber;
+  const hasStopped = (): boolean => {
+    const latestImageNames = finishedImageNames.slice(-maxConsecutiveFailures);
+    return latestImageNames.length >= maxConsecutiveFailures && latestImageNames.every((imageName) => failedImageNames.includes(imageName));
+  };
 
   const runWorker = async (): Promise<void> => {
-    while (queue.length > 0) {
+    while (queue.length > 0 && !hasStopped()) {
       const job = queue.shift();
       if (!job) return;
       try {
-        const transcript = await transcribePage(context, job);
+        const transcript = await context.transcriber.transcribePage(job);
         const pageText = await saveFigures(transcript, path.join(context.imageDir, job.imageName), context.figuresDir);
         const strayMarker = findStrayMarker(pageText);
         if (strayMarker) throw new Error(`the reply left "${strayMarker}" where it is not read`);
@@ -280,7 +349,8 @@ async function transcribePages(context: OcrContext, imageNames: string[], concur
   };
 
   await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, () => runWorker()));
-  return failedImageNames;
+  if (queue.length > 0) console.log(`Stopped after ${maxConsecutiveFailures} failed pages in a row; ${queue.length} page(s) not started`);
+  return [...failedImageNames, ...queue.map((job) => job.imageName)];
 }
 
 function parsePageText(pageFileContent: string): PageText {
@@ -308,31 +378,29 @@ function joinPages(pages: PageText[]): string {
 }
 
 async function main(options: CliOptions): Promise<void> {
-  const keyPool = createKeyPool();
+  const transcriber = createTranscriber(options);
   const pagesDir = path.join(options.outDir, 'pages');
   await mkdir(pagesDir, { recursive: true });
 
   const imageNames = await listImageNames(options.imageDir);
   if (imageNames.length === 0) throw new Error(`No images (${Object.keys(MIME_TYPE_BY_EXTENSION).join(', ')}) in ${options.imageDir}`);
   const pendingImageNames = imageNames.filter((imageName) => !existsSync(pageTextPath(pagesDir, imageName)));
-  const concurrency = options.concurrency ?? Math.max(keyPool.freeKeys.length, 1);
-  const paidKeyNote = keyPool.paidKey ? `, ${PAID_API_KEY_ENV_NAME} as fallback` : '';
   console.log(
     `${imageNames.length} images, ${imageNames.length - pendingImageNames.length} already done, ${pendingImageNames.length} to transcribe ` +
-      `(${options.model}, ${concurrency} at a time, ${keyPool.freeKeys.length} free key(s)${paidKeyNote})`,
+      `(${options.model}, ${transcriber.concurrency} at a time, ${transcriber.description})`,
   );
 
   const figuresDir = path.join(options.outDir, 'images');
-  const context: OcrContext = { keyPool, model: options.model, imageDir: options.imageDir, pagesDir, figuresDir };
-  const failedImageNames = await transcribePages(context, pendingImageNames, concurrency);
+  const context: OcrContext = { transcriber, imageDir: options.imageDir, pagesDir, figuresDir };
+  const missingImageNames = await transcribePages(context, pendingImageNames);
 
   const joinedText = joinPages(await readPageTexts(pagesDir, imageNames));
   const outputPath = path.join(options.outDir, `${path.basename(options.imageDir)}.txt`);
   await writeFile(outputPath, `${joinedText}\n`);
   console.log(`Wrote ${joinedText.length} chars to ${outputPath}`);
 
-  if (failedImageNames.length === 0) return;
-  throw new Error(`${failedImageNames.length} page(s) failed and are missing from the text: ${failedImageNames.join(', ')}. Rerun to retry them.`);
+  if (missingImageNames.length === 0) return;
+  throw new Error(`${missingImageNames.length} page(s) are missing from the text: ${missingImageNames.join(', ')}. Rerun to retry them.`);
 }
 
 async function runCli(args: string[]): Promise<void> {
